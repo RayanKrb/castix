@@ -1,0 +1,194 @@
+"use client";
+
+import { ExternalLink, LoaderCircle, Lock, Plus, TriangleAlert } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { connectChannel, deleteChannel } from "@/lib/actions";
+import { PROVIDERS, type ProviderMeta, UPCOMING, providerMeta } from "@/lib/providers/meta";
+import { useApp } from "./app-context";
+import { Button, ChannelAvatar, CloseButton, Modal, ProviderDot } from "./ui";
+
+export function ChannelsView() {
+  const { channels, report } = useApp();
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  const [connecting, setConnecting] = useState<ProviderMeta | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function disconnect(id: string) {
+    setBusy(id);
+    report(await deleteChannel(id));
+    setBusy(null);
+    setConfirm(null);
+    startTransition(() => router.refresh());
+  }
+
+  return (
+    <div className="mx-auto flex max-w-[920px] flex-col gap-8">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Canaux</h1>
+        <p className="text-sm text-sub">Les comptes sur lesquels Castix publie pour toi.</p>
+      </div>
+
+      {channels.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-xs font-medium text-sub">Connectés</h2>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {channels.map((c) => (
+              <li key={c.id} className="flex items-center gap-3 rounded-3xl border border-line bg-surface p-3.5">
+                <ChannelAvatar channel={c} size={44} />
+                <div className="min-w-0 flex-1 leading-tight">
+                  <p className="truncate font-semibold">{c.name}</p>
+                  <p className="truncate text-[13px] text-sub">
+                    {providerMeta(c.provider).name} · {c.handle}
+                  </p>
+                </div>
+                {confirm === c.id ? (
+                  <div className="flex gap-1">
+                    <Button variant="ghost" size="sm" onClick={() => setConfirm(null)}>
+                      Annuler
+                    </Button>
+                    <Button variant="danger" size="sm" disabled={busy === c.id} onClick={() => disconnect(c.id)}>
+                      {busy === c.id && <LoaderCircle className="size-3.5 animate-spin" />}
+                      Confirmer
+                    </Button>
+                  </div>
+                ) : (
+                  <Button variant="ghost" size="sm" onClick={() => setConfirm(c.id)}>
+                    Déconnecter
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-xs font-medium text-sub">Ajouter un canal</h2>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {PROVIDERS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setConnecting(p)}
+              className="group flex flex-col items-start gap-6 rounded-3xl border border-line bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:shadow-card"
+            >
+              <span className="flex w-full items-center justify-between">
+                <ProviderDot provider={p.id} size={40} />
+                <span className="grid size-8 place-items-center rounded-full bg-muted text-sub transition group-hover:bg-accent group-hover:text-white">
+                  <Plus className="size-4" />
+                </span>
+              </span>
+              <span>
+                <span className="block font-semibold">{p.name}</span>
+                <span className="block text-[13px] text-sub">{p.maxLength} caractères</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-xs font-medium text-sub">Bientôt</h2>
+        <div className="flex flex-wrap gap-1.5">
+          {UPCOMING.map((name) => (
+            <span key={name} className="flex h-8 items-center rounded-full border border-dashed border-line px-3 text-[13px] text-sub">
+              {name}
+            </span>
+          ))}
+        </div>
+        <p className="max-w-xl text-[13px] text-faint">
+          Ces réseaux demandent une application développeur validée par chaque plateforme avant de pouvoir publier.
+        </p>
+      </section>
+
+      {connecting && <ConnectDialog provider={connecting} onClose={() => setConnecting(null)} />}
+    </div>
+  );
+}
+
+function ConnectDialog({ provider, onClose }: { provider: ProviderMeta; onClose: () => void }) {
+  const { report } = useApp();
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const result = await connectChannel(provider.id, values);
+    setBusy(false);
+    if (!result.ok) return setError(result.error);
+    report(result);
+    startTransition(() => router.refresh());
+    onClose();
+  }
+
+  return (
+    <Modal onClose={onClose} label={`Connecter ${provider.name}`} className="sm:max-w-[460px]">
+      <form onSubmit={submit} className="flex flex-col gap-4 overflow-y-auto p-6">
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-3">
+            <ProviderDot provider={provider.id} size={40} />
+            <h2 className="text-lg font-semibold tracking-tight">Connecter {provider.name}</h2>
+          </div>
+          <CloseButton onClick={onClose} />
+        </div>
+
+        <p className="rounded-2xl bg-muted/70 px-4 py-3 text-[13px] leading-relaxed text-sub">
+          {provider.help}
+          {provider.helpUrl && (
+            <a
+              href={provider.helpUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-1 inline-flex items-center gap-1 font-medium text-fg hover:underline"
+            >
+              Ouvrir <ExternalLink className="size-3" />
+            </a>
+          )}
+        </p>
+
+        {provider.fields.map((f, i) => (
+          <label key={f.key} className="flex flex-col gap-1.5 text-sm font-medium">
+            {f.label}
+            <input
+              autoFocus={i === 0}
+              required
+              type={f.secret ? "password" : "text"}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={f.placeholder}
+              value={values[f.key] ?? ""}
+              onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+              className="h-11 rounded-full border border-line bg-bg px-4 font-normal outline-none transition placeholder:text-faint focus:border-faint"
+            />
+          </label>
+        ))}
+
+        {error && (
+          <p role="alert" className="flex items-start gap-2 rounded-2xl bg-bad-soft px-4 py-2.5 text-sm font-medium text-bad">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+            {error}
+          </p>
+        )}
+
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <span className="flex items-center gap-1.5 text-xs text-faint">
+            <Lock className="size-3.5" />
+            Chiffré et stocké sur ta machine
+          </span>
+          <Button type="submit" variant="primary" disabled={busy}>
+            {busy && <LoaderCircle className="size-4 animate-spin" />}
+            Connecter
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

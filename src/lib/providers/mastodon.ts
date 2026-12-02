@@ -1,0 +1,59 @@
+import { readFile } from "node:fs/promises";
+import { type Provider, ProviderError, http, readJson } from "./types";
+
+function instanceUrl(raw: string) {
+  const host = raw
+    .trim()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/.*$/, "");
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) {
+    throw new ProviderError("Adresse d'instance invalide (ex. mastodon.social).");
+  }
+  return `https://${host}`;
+}
+
+export const mastodon: Provider = {
+  id: "mastodon",
+
+  async connect(input) {
+    const base = instanceUrl(input.instance ?? "");
+    const token = (input.token ?? "").trim();
+    if (!token) throw new ProviderError("Renseigne le jeton d'accès.");
+    const res = await http(`${base}/api/v1/accounts/verify_credentials`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const data = await readJson(res);
+    if (!res.ok) {
+      throw new ProviderError(
+        res.status === 401 ? "Jeton d'accès refusé par l'instance." : `Mastodon : ${data.error ?? res.status}`,
+      );
+    }
+    return {
+      name: data.display_name || data.username,
+      handle: `@${data.username}@${new URL(base).host}`,
+      avatar: data.avatar ?? null,
+      credentials: { instance: base, token },
+    };
+  },
+
+  async publish(c, { text, media }) {
+    const auth = { authorization: `Bearer ${c.token}` };
+    const ids: string[] = [];
+    for (const file of media) {
+      const form = new FormData();
+      form.append("file", new Blob([await readFile(file.path)], { type: file.mime }), file.name);
+      const res = await http(`${c.instance}/api/v2/media`, { method: "POST", headers: auth, body: form });
+      const data = await readJson(res);
+      if (!res.ok) throw new ProviderError(`Mastodon a refusé « ${file.name} » : ${data.error ?? res.status}`);
+      ids.push(data.id);
+    }
+    const res = await http(`${c.instance}/api/v1/statuses`, {
+      method: "POST",
+      headers: { ...auth, "content-type": "application/json" },
+      body: JSON.stringify({ status: text, media_ids: ids }),
+    });
+    const data = await readJson(res);
+    if (!res.ok) throw new ProviderError(`Mastodon : ${data.error ?? res.status}`);
+    return { url: data.url };
+  },
+};
