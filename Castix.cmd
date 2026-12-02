@@ -21,7 +21,10 @@ call :ping
 if errorlevel 1 goto wait
 
 :open
-start "" http://localhost:4100
+rem Ouvre l'adresse publique (APP_URL du fichier .env) si elle est definie, sinon l'adresse locale.
+set "URL=http://localhost:4100"
+if exist .env for /f "usebackq tokens=1,* delims==" %%a in (".env") do if /i "%%a"=="APP_URL" if not "%%~b"=="" set "URL=%%~b"
+start "" "%URL%"
 exit /b 0
 
 :failed
