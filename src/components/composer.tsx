@@ -473,7 +473,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
                               type="button"
                               disabled={tab !== "global" && !custom}
                               onClick={() => {
-                                write(`${text.trimEnd()}\n\n${s.content}`);
+                                write([text.trimEnd(), s.content].filter(Boolean).join("\n\n"));
                                 setSignatureMenu(false);
                               }}
                               className="rounded-xl px-3 py-2 text-left text-sm transition hover:bg-muted disabled:opacity-40"
@@ -507,7 +507,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
                               type="button"
                               disabled={tab !== "global" && !custom}
                               onClick={() => {
-                                write(`${text.trimEnd()}\n\n${g.content}`);
+                                write([text.trimEnd(), g.content].filter(Boolean).join("\n\n"));
                                 setHashtagMenu(false);
                               }}
                               className="rounded-xl px-3 py-2 text-left text-sm transition hover:bg-muted disabled:opacity-40"
