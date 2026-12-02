@@ -96,6 +96,21 @@ export const youtube: Provider = {
     );
     const data = await readJson(res);
     if (!res.ok || !data.id) throw new ProviderError(`YouTube a refusé la vidéo : ${data.error?.message ?? res.status}`);
-    return { url: `https://youtu.be/${data.id}` };
+    return { url: `https://youtu.be/${data.id}`, ref: data.id };
+  },
+
+  async metrics(c, ref) {
+    const res = await http(`https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${encodeURIComponent(ref)}`, {
+      headers: bearer(c.accessToken),
+    });
+    const data = await readJson(res);
+    const stats = data.items?.[0]?.statistics;
+    if (!res.ok || !stats) throw new ProviderError(`YouTube : ${data.error?.message ?? "vidéo introuvable."}`);
+    return {
+      likes: Number(stats.likeCount ?? 0),
+      shares: 0,
+      comments: Number(stats.commentCount ?? 0),
+      views: Number(stats.viewCount ?? 0),
+    };
   },
 };

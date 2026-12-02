@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 import { unlink } from "node:fs/promises";
 import { API_KEY_SETTING, hashKey } from "./api-auth";
 import { deny } from "./auth";
+import { fetchFeed, isPublicUrl } from "./feeds";
 import { MAX_MEDIA, isSafeMediaId, isVideo, mediaPath } from "./media";
 import { listMedia } from "./queries";
 import { getProvider } from "./providers";
@@ -330,11 +331,21 @@ export async function deleteTag(id: string): Promise<Result> {
   return { ok: true, notice: "Tag supprimé." };
 }
 
-// ───────── Réglages d'un canal : désactivation, créneaux, client ─────────
+// ───────── Réglages d'un canal : désactivation, créneaux, client, plugs ─────────
+
+/** Seuil de likes d'un plug : un entier de 1 à 1 000 000, sinon désactivé. */
+const threshold = (n: unknown) => (typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 1_000_000 ? n : null);
 
 export async function updateChannel(
   id: string,
-  input: { disabled: boolean; slots: string[]; customer: string },
+  input: {
+    disabled: boolean;
+    slots: string[];
+    customer: string;
+    plugRepost?: number | null;
+    plugComment?: number | null;
+    plugCommentText?: string;
+  },
 ): Promise<Result> {
   const denied = await deny("ADMIN");
   if (denied) return denied;
@@ -345,7 +356,14 @@ export async function updateChannel(
     : null;
   const updated = await db.channel.updateMany({
     where: { id },
-    data: { disabled: !!input.disabled, slots: JSON.stringify(slots), customerId: customer?.id ?? null },
+    data: {
+      disabled: !!input.disabled,
+      slots: JSON.stringify(slots),
+      customerId: customer?.id ?? null,
+      plugRepost: threshold(input.plugRepost),
+      plugComment: threshold(input.plugComment),
+      plugCommentText: (input.plugCommentText ?? "").trim().slice(0, 500),
+    },
   });
   if (updated.count === 0) return fail("Canal introuvable.");
   // Un client sans canal n'a plus de raison d'exister.
@@ -416,4 +434,35 @@ export async function deleteWebhook(id: string): Promise<Result> {
   await db.webhook.deleteMany({ where: { id } });
   refresh();
   return { ok: true, notice: "Webhook supprimé." };
+}
+
+// ───────── Flux RSS ─────────
+
+export async function addFeed(rawUrl: string, channelIds: string[]): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
+  const url = isPublicUrl(rawUrl ?? "");
+  if (!url) return fail("Adresse de flux invalide.");
+  const ids = [...new Set(channelIds ?? [])];
+  if (ids.length === 0) return fail("Choisis au moins un canal pour ce flux.");
+  if ((await db.feed.count()) >= 20) return fail("20 flux maximum.");
+  let title: string;
+  try {
+    const feed = await fetchFeed(url.toString());
+    if (feed.items.length === 0) return fail("Cette adresse ne ressemble pas à un flux RSS ou Atom.");
+    title = feed.title || url.hostname;
+  } catch {
+    return fail("Impossible de lire ce flux. Vérifie l'adresse.");
+  }
+  await db.feed.create({ data: { url: url.toString(), title: title.slice(0, 80), channelIds: JSON.stringify(ids) } });
+  refresh();
+  return { ok: true, notice: `Flux « ${title.slice(0, 40)} » ajouté. Les prochains articles deviendront des brouillons.` };
+}
+
+export async function deleteFeed(id: string): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
+  await db.feed.deleteMany({ where: { id } });
+  refresh();
+  return { ok: true, notice: "Flux supprimé." };
 }

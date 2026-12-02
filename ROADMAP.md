@@ -45,14 +45,14 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 | Posts récurrents | ✅ | Tous les 1, 2, 7, 14 ou 30 jours. |
 | Déplacer un post déjà publié (republier ou non) | ⬜ | |
 | Lien d'aperçu public et commentaires d'approbation | ✅ | Page /p/<jeton>, sans compte. |
-| Statistiques par post | ⬜ | |
+| Statistiques par post | 🟡 | Likes, partages, commentaires et vues sur Bluesky, Mastodon et YouTube. |
 
 ## Automatisation
 
 | Fonction Postiz | Castix | Notes |
 | --- | --- | --- |
-| Plugs (republier ou commenter au-delà d'un seuil de likes) | ⬜ | |
-| Publication automatique depuis un flux RSS | ⬜ | |
+| Plugs (republier ou commenter au-delà d'un seuil de likes) | 🟡 | Bluesky et Mastodon, réglés dans Canaux → Gérer. |
+| Publication automatique depuis un flux RSS | ✅ | Chaque article devient un brouillon au prochain créneau. |
 | Webhooks | ✅ | Appelés à chaque publication. |
 | API publique | ✅ | Canaux, posts, envoi de médias, protégée par clé. |
 | Agent IA, serveur MCP, CLI | ⬜ | |
@@ -65,11 +65,11 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 | Comptes, connexion | ✅ | Page de connexion, sessions, premier compte propriétaire. Une seule organisation pour l'instant. |
 | Équipe, rôles, invitations | ✅ | Propriétaire, administrateur, membre, lecteur ; invitation par lien. |
 | Notifications par e-mail | ⬜ | |
-| Analytics par canal | ⬜ | |
+| Analytics par canal | 🟡 | Page Statistiques : rythme, taux de réussite, engagement par canal. Pas d'abonnés ni de portée. |
 
 ## Ordre proposé
 
-1. Analytics, plugs, RSS.
-2. IA (texte, images), agent et MCP.
-3. Réseaux restants (Threads, Pinterest, Reddit, etc.).
-4. Finitions : plusieurs organisations, e-mails, délais et médias dans les fils, liens courts, lien d'invitation client.
+1. IA (texte, images), agent et MCP.
+2. Réseaux restants (Threads, Pinterest, Reddit, etc.).
+3. Engagement sur les autres réseaux (X, LinkedIn, Facebook, Instagram, TikTok).
+4. Finitions : plusieurs organisations, e-mails, délais et médias dans les fils, liens courts.

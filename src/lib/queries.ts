@@ -3,6 +3,7 @@ import { parseMedia } from "./media";
 import {
   type ChannelDTO,
   type CustomerDTO,
+  type FeedDTO,
   type WebhookDTO,
   type MediaDTO,
   type PostDTO,
@@ -26,6 +27,9 @@ export async function listChannels(): Promise<ChannelDTO[]> {
     disabled: c.disabled,
     slots: parseList(c.slots),
     customerId: c.customerId,
+    plugRepost: c.plugRepost,
+    plugComment: c.plugComment,
+    plugCommentText: c.plugCommentText,
   }));
 }
 
@@ -60,6 +64,11 @@ export async function listPosts(): Promise<PostDTO[]> {
       url: t.url,
       error: t.error,
       content: t.content,
+      likes: t.likes,
+      shares: t.shares,
+      comments: t.comments,
+      views: t.views,
+      metricsAt: t.metricsAt?.toISOString() ?? null,
     })),
   }));
 }
@@ -109,4 +118,16 @@ export async function listWebhooks(): Promise<WebhookDTO[]> {
 
 export async function hasApiKey(): Promise<boolean> {
   return (await db.setting.count({ where: { key: "apiKeyHash" } })) > 0;
+}
+
+export async function listFeeds(): Promise<FeedDTO[]> {
+  const rows = await db.feed.findMany({ orderBy: { createdAt: "asc" } });
+  return rows.map((f) => ({
+    id: f.id,
+    url: f.url,
+    title: f.title,
+    channelIds: parseList(f.channelIds),
+    error: f.error,
+    checkedAt: f.checkedAt?.toISOString() ?? null,
+  }));
 }

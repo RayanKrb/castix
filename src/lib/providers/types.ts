@@ -22,6 +22,8 @@ export type ConnectResult = {
   credentials: Credentials;
 };
 
+export type Metrics = { likes: number; shares: number; comments: number; views?: number };
+
 export type OAuthClient = { clientId: string; clientSecret: string };
 
 export interface OAuthSpec {
@@ -42,6 +44,10 @@ export interface Provider {
   publish(credentials: Credentials, input: PublishInput): Promise<{ url?: string; ref?: string }>;
   /** Publie la partie suivante d'un fil (réponse ou commentaire) ; renvoie la référence à laquelle répondre ensuite. */
   reply?(credentials: Credentials, ref: string, text: string): Promise<string>;
+  /** Engagement actuel du post. */
+  metrics?(credentials: Credentials, ref: string): Promise<Metrics>;
+  /** Republie le post sur le même compte (repost, boost). */
+  repost?(credentials: Credentials, ref: string): Promise<void>;
 }
 
 /** Erreur dont le message peut être montré tel quel à l'utilisateur. */

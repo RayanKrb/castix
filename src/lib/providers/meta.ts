@@ -20,6 +20,8 @@ export type ProviderMeta = {
   oauth?: { idLabel: string; secretLabel: string; app?: string; https?: boolean };
   media: { video: boolean; requires?: "video" | "media" };
   options?: ("title" | "visibility")[];
+  /** Castix sait relever l'engagement de ce réseau, donc y déclencher des plugs. */
+  measured?: boolean;
   /** Ce que deviennent les parties suivantes d'un post : un vrai fil, ou des commentaires. */
   thread?: "fil" | "commentaire";
   help: string;
@@ -38,6 +40,7 @@ export const PROVIDERS: ProviderMeta[] = [
     fields: [],
     oauth: KEYS,
     media: { video: true, requires: "video" },
+    measured: true,
     options: ["title", "visibility"],
     help: "Dans Google Cloud Console : crée un projet, active « YouTube Data API v3 », puis crée un identifiant OAuth de type « Application Web » avec l'adresse de retour ci-dessous. Les Shorts sont détectés automatiquement (vidéo verticale de 3 min max).",
     helpUrl: "https://console.cloud.google.com/apis/credentials",
@@ -117,6 +120,7 @@ export const PROVIDERS: ProviderMeta[] = [
       { key: "password", label: "Mot de passe d'application", placeholder: "xxxx-xxxx-xxxx-xxxx", secret: true },
     ],
     media: { video: false },
+    measured: true,
     thread: "fil",
     help: "Crée un mot de passe d'application dans Paramètres → Confidentialité et sécurité → Mots de passe d'application. N'utilise pas ton mot de passe principal.",
     helpUrl: "https://bsky.app/settings/app-passwords",
@@ -132,6 +136,7 @@ export const PROVIDERS: ProviderMeta[] = [
       { key: "token", label: "Jeton d'accès", placeholder: "Jeton de ton application", secret: true },
     ],
     media: { video: true },
+    measured: true,
     thread: "fil",
     help: "Sur ton instance : Préférences → Développement → Nouvelle application, avec les droits read:accounts, write:statuses et write:media. Copie ensuite « Votre jeton d'accès ».",
   },

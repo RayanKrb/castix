@@ -11,6 +11,10 @@ export type ChannelDTO = {
   /** Créneaux habituels au format HH:MM. */
   slots: string[];
   customerId: string | null;
+  /** Plugs : seuils de likes (null = désactivé) et texte du commentaire automatique. */
+  plugRepost: number | null;
+  plugComment: number | null;
+  plugCommentText: string;
 };
 
 export type CustomerDTO = { id: string; name: string };
@@ -27,7 +31,15 @@ export type TargetDTO = {
   error: string | null;
   /** Texte propre à ce canal, sinon null (texte global). */
   content: string | null;
+  likes: number;
+  shares: number;
+  comments: number;
+  views: number;
+  /** Dernier relevé de l'engagement, ou null si ce réseau n'est pas mesuré. */
+  metricsAt: string | null;
 };
+
+export type FeedDTO = { id: string; url: string; title: string; channelIds: string[]; error: string | null; checkedAt: string | null };
 
 /** Bloc de texte réutilisable : une signature, ou un groupe de hashtags. */
 export type SignatureDTO = { id: string; name: string; content: string; isDefault: boolean; kind: "signature" | "hashtags" };

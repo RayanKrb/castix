@@ -1,9 +1,11 @@
 import { db } from "./db";
+import { pollFeeds } from "./feeds";
+import { refreshMetrics } from "./metrics";
 import { publishPost } from "./publish";
 import { spawnNext } from "./repeat";
 
 const TICK_MS = 20_000;
-const g = globalThis as unknown as { __castixScheduler?: boolean; __castixTicking?: boolean };
+const g = globalThis as unknown as { __castixScheduler?: boolean; __castixTicking?: boolean; __castixBackground?: boolean };
 
 /** Publie tous les posts programmés dont l'heure est passée. */
 export async function tick() {
@@ -34,6 +36,20 @@ export async function tick() {
   }
 }
 
+/** Tâches de fond moins pressées : relevé de l'engagement (et plugs), lecture des flux RSS. */
+async function background() {
+  if (g.__castixBackground) return;
+  g.__castixBackground = true;
+  try {
+    await refreshMetrics();
+    await pollFeeds();
+  } catch (e) {
+    console.error("[castix] tâches de fond", e);
+  } finally {
+    g.__castixBackground = false;
+  }
+}
+
 export async function startScheduler() {
   if (g.__castixScheduler) return;
   g.__castixScheduler = true;
@@ -43,4 +59,6 @@ export async function startScheduler() {
     .catch((e) => console.error("[castix] scheduler", e));
   setInterval(tick, TICK_MS).unref();
   void tick();
+  setInterval(background, 5 * 60_000).unref();
+  setTimeout(background, 30_000).unref();
 }

@@ -16,6 +16,9 @@ model Channel {
   credentials String // JSON chiffré (AES-256-GCM)
   disabled    Boolean      @default(false) // conservé mais plus proposé pour publier
   slots       String       @default("[]") // JSON : créneaux habituels, ex. ["09:00","18:30"]
+  plugRepost  Int? // republier le post quand il atteint ce nombre de likes
+  plugComment Int? // commenter le post quand il atteint ce nombre de likes
+  plugCommentText String @default("")
   customerId  String?
   customer    Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
   createdAt   DateTime     @default(now())
@@ -55,6 +58,13 @@ model PostTarget {
   postId      String
   channelId   String
   content     String? // texte propre à ce canal ; vide = texte global du post
+  ref         String? // identifiant du post chez le réseau (pour répondre, mesurer, republier)
+  likes       Int       @default(0)
+  shares      Int       @default(0)
+  comments    Int       @default(0)
+  views       Int       @default(0)
+  metricsAt   DateTime?
+  plugged     String    @default("") // plugs déjà déclenchés : « repost, », « comment, »
   status      String    @default("PENDING") // PENDING | PUBLISHED | FAILED
   url         String?
   error       String?
@@ -151,4 +161,16 @@ model Invite {
   role      String
   expiresAt DateTime
   createdAt DateTime @default(now())
+}
+
+// Flux RSS ou Atom dont chaque nouvelle entrée devient un brouillon.
+model Feed {
+  id         String    @id @default(cuid())
+  url        String
+  title      String
+  channelIds String // JSON : canaux visés
+  seen       String    @default("[]") // JSON : identifiants d'entrées déjà vues
+  error      String?
+  checkedAt  DateTime?
+  createdAt  DateTime  @default(now())
 }

@@ -74,4 +74,19 @@ export const mastodon: Provider = {
     if (!res.ok) throw new ProviderError(`Mastodon : ${data.error ?? res.status}`);
     return data.id;
   },
+
+  async metrics(c, ref) {
+    const res = await http(`${c.instance}/api/v1/statuses/${ref}`, { headers: { authorization: `Bearer ${c.token}` } });
+    const data = await readJson(res);
+    if (!res.ok) throw new ProviderError(`Mastodon : ${data.error ?? res.status}`);
+    return { likes: data.favourites_count ?? 0, shares: data.reblogs_count ?? 0, comments: data.replies_count ?? 0 };
+  },
+
+  async repost(c, ref) {
+    const res = await http(`${c.instance}/api/v1/statuses/${ref}/reblog`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${c.token}` },
+    });
+    if (!res.ok) throw new ProviderError(`Mastodon : ${(await readJson(res)).error ?? res.status}`);
+  },
 };

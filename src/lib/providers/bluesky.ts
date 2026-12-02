@@ -127,4 +127,28 @@ export const bluesky: Provider = {
     if (!res.ok) throw new ProviderError(`Bluesky : ${data.message ?? res.status}`);
     return JSON.stringify({ root: thread.root, parent: { uri: data.uri, cid: data.cid } });
   },
+
+  async metrics(_c, ref) {
+    const { root } = JSON.parse(ref) as { root: { uri: string } };
+    const res = await http(`https://public.api.bsky.app/xrpc/app.bsky.feed.getPosts?uris=${encodeURIComponent(root.uri)}`);
+    const data = await readJson(res);
+    const post = data.posts?.[0];
+    if (!res.ok || !post) throw new ProviderError("Bluesky : post introuvable.");
+    return { likes: post.likeCount ?? 0, shares: (post.repostCount ?? 0) + (post.quoteCount ?? 0), comments: post.replyCount ?? 0 };
+  },
+
+  async repost(c, ref) {
+    const s = await session(c);
+    const { root } = JSON.parse(ref) as { root: unknown };
+    const res = await http(`${PDS}/xrpc/com.atproto.repo.createRecord`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${s.accessJwt}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        repo: s.did,
+        collection: "app.bsky.feed.repost",
+        record: { $type: "app.bsky.feed.repost", subject: root, createdAt: new Date().toISOString() },
+      }),
+    });
+    if (!res.ok) throw new ProviderError(`Bluesky : ${(await readJson(res)).message ?? res.status}`);
+  },
 };

@@ -8,7 +8,7 @@ import { parseList, parseSettings } from "./types";
 import { fireWebhooks } from "./webhooks";
 
 /** Renouvelle le jeton OAuth s'il expire dans les deux minutes, et enregistre le nouveau. */
-async function freshCredentials(provider: Provider, channel: { id: string; credentials: string }) {
+export async function freshCredentials(provider: Provider, channel: { id: string; credentials: string }) {
   const credentials = unseal<Credentials>(channel.credentials);
   const expiresAt = Number(credentials.expiresAt);
   if (!provider.oauth?.refresh || !expiresAt || expiresAt > Date.now() + 120_000) return credentials;
@@ -61,7 +61,7 @@ export async function publishPost(postId: string) {
       }
       await db.postTarget.update({
         where: { id: target.id },
-        data: { status: "PUBLISHED", url: url ?? null, error: note, publishedAt: new Date() },
+        data: { status: "PUBLISHED", url: url ?? null, ref: ref ?? null, error: note, publishedAt: new Date() },
       });
     } catch (e) {
       if (!(e instanceof ProviderError)) console.error(`[castix] publication ${target.channel.provider}`, e);

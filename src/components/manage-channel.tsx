@@ -4,6 +4,7 @@ import { LoaderCircle, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { updateChannel } from "@/lib/actions";
+import { providerMeta } from "@/lib/providers/meta";
 import type { ChannelDTO } from "@/lib/types";
 import { useApp } from "./app-context";
 import { Button, ChannelAvatar, CloseButton, Modal, cn } from "./ui";
@@ -17,12 +18,25 @@ export function ManageChannelDialog({ channel, onClose }: { channel: ChannelDTO;
   const [time, setTime] = useState("09:00");
   const [customer, setCustomer] = useState(customers.find((c) => c.id === channel.customerId)?.name ?? "");
   const [disabled, setDisabled] = useState(channel.disabled);
+  const [plugRepost, setPlugRepost] = useState(channel.plugRepost ? String(channel.plugRepost) : "");
+  const [plugComment, setPlugComment] = useState(channel.plugComment ? String(channel.plugComment) : "");
+  const [plugText, setPlugText] = useState(channel.plugCommentText);
   const [busy, setBusy] = useState(false);
+  const meta = providerMeta(channel.provider);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const ok = report(await updateChannel(channel.id, { disabled, slots, customer }));
+    const ok = report(
+      await updateChannel(channel.id, {
+        disabled,
+        slots,
+        customer,
+        plugRepost: Number.parseInt(plugRepost, 10) || null,
+        plugComment: Number.parseInt(plugComment, 10) || null,
+        plugCommentText: plugText,
+      }),
+    );
     setBusy(false);
     if (ok) {
       startTransition(() => router.refresh());
@@ -100,6 +114,55 @@ export function ManageChannelDialog({ channel, onClose }: { channel: ChannelDTO;
             ))}
           </datalist>
         </label>
+
+        {meta.measured && (
+          <fieldset className="flex flex-col gap-3">
+            <legend className="pb-1 text-sm font-medium">Plugs</legend>
+            <p className="text-[13px] text-sub">
+              Des réactions automatiques quand un post marche, pendant sa première semaine. Laisse un seuil vide pour
+              désactiver.
+            </p>
+            <label className="flex items-center gap-3 text-sm">
+              <span className="flex-1">Republier le post à partir de</span>
+              <input
+                type="number"
+                min={1}
+                value={plugRepost}
+                onChange={(e) => setPlugRepost(e.target.value)}
+                placeholder="—"
+                aria-label="Seuil de likes pour republier"
+                className="h-10 w-24 rounded-full border border-line bg-bg px-4 text-right font-mono tabular-nums outline-none focus:border-faint"
+              />
+              <span className="w-10 text-sub">likes</span>
+            </label>
+            {meta.thread && (
+              <>
+                <label className="flex items-center gap-3 text-sm">
+                  <span className="flex-1">Ajouter un commentaire à partir de</span>
+                  <input
+                    type="number"
+                    min={1}
+                    value={plugComment}
+                    onChange={(e) => setPlugComment(e.target.value)}
+                    placeholder="—"
+                    aria-label="Seuil de likes pour commenter"
+                    className="h-10 w-24 rounded-full border border-line bg-bg px-4 text-right font-mono tabular-nums outline-none focus:border-faint"
+                  />
+                  <span className="w-10 text-sub">likes</span>
+                </label>
+                <textarea
+                  value={plugText}
+                  maxLength={500}
+                  rows={2}
+                  onChange={(e) => setPlugText(e.target.value)}
+                  placeholder="Le commentaire à ajouter (ex. le lien vers ta vidéo complète)"
+                  aria-label="Texte du commentaire automatique"
+                  className="resize-none rounded-2xl border border-line bg-bg px-4 py-3 text-sm outline-none transition placeholder:text-faint focus:border-faint"
+                />
+              </>
+            )}
+          </fieldset>
+        )}
 
         <label className="flex items-center justify-between gap-4 rounded-2xl bg-muted/60 px-4 py-3">
           <span>
