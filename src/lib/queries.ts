@@ -1,6 +1,15 @@
 import { db } from "./db";
 import { parseMedia } from "./media";
-import { type ChannelDTO, type PostDTO, type PostStatus, type TargetDTO, parseSettings } from "./types";
+import {
+  type ChannelDTO,
+  type MediaDTO,
+  type PostDTO,
+  type PostStatus,
+  type SetDTO,
+  type SignatureDTO,
+  type TargetDTO,
+  parseSettings,
+} from "./types";
 
 export async function listChannels(): Promise<ChannelDTO[]> {
   const rows = await db.channel.findMany({ orderBy: { createdAt: "asc" } });
@@ -27,6 +36,29 @@ export async function listPosts(): Promise<PostDTO[]> {
       status: t.status as TargetDTO["status"],
       url: t.url,
       error: t.error,
+      content: t.content,
     })),
   }));
+}
+
+export async function listMedia(): Promise<MediaDTO[]> {
+  const rows = await db.media.findMany({ orderBy: { createdAt: "desc" }, take: 500 });
+  return rows.map(({ id, name, mime, size }) => ({ id, name, mime, size }));
+}
+
+export async function listSignatures(): Promise<SignatureDTO[]> {
+  const rows = await db.signature.findMany({ orderBy: { createdAt: "asc" } });
+  return rows.map(({ id, name, content, isDefault }) => ({ id, name, content, isDefault }));
+}
+
+export async function listSets(): Promise<SetDTO[]> {
+  const rows = await db.channelSet.findMany({ orderBy: { createdAt: "asc" } });
+  return rows.map((r) => {
+    let channelIds: string[] = [];
+    try {
+      const parsed = JSON.parse(r.channelIds);
+      if (Array.isArray(parsed)) channelIds = parsed.filter((x) => typeof x === "string");
+    } catch {}
+    return { id: r.id, name: r.name, channelIds };
+  });
 }

@@ -44,7 +44,7 @@ export async function publishPost(postId: string) {
     try {
       const provider = getProvider(target.channel.provider);
       const credentials = await freshCredentials(provider, target.channel);
-      const { url } = await provider.publish(credentials, { text: post.content, media, ...settings });
+      const { url } = await provider.publish(credentials, { text: target.content ?? post.content, media, ...settings });
       await db.postTarget.update({
         where: { id: target.id },
         data: { status: "PUBLISHED", url: url ?? null, error: null, publishedAt: new Date() },

@@ -4,6 +4,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import type { ReadableStream as WebStream } from "node:stream/web";
 import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
 import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, MEDIA_TYPES, UPLOAD_DIR } from "@/lib/media";
 import type { MediaDTO } from "@/lib/types";
 
@@ -33,5 +34,6 @@ export async function POST(req: Request) {
   await writeFile(path.join(UPLOAD_DIR, id), Readable.fromWeb(file.stream() as WebStream));
 
   const media: MediaDTO = { id, name: file.name.slice(0, 120) || id, mime: file.type, size: file.size };
+  await db.media.create({ data: media });
   return NextResponse.json(media);
 }

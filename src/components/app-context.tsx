@@ -3,7 +3,7 @@
 import { Check, TriangleAlert } from "lucide-react";
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { Result } from "@/lib/actions";
-import type { ChannelDTO, MediaDTO, PostDTO, PostSettings } from "@/lib/types";
+import type { ChannelDTO, MediaDTO, PostDTO, PostSettings, SetDTO, SignatureDTO } from "@/lib/types";
 import { Composer } from "./composer";
 import { cn } from "./ui";
 
@@ -18,6 +18,8 @@ type Toast = { id: number; text: string; warn: boolean };
 
 type App = {
   channels: ChannelDTO[];
+  signatures: SignatureDTO[];
+  sets: SetDTO[];
   openComposer: (init?: ComposerInit) => void;
   toast: (text: string, warn?: boolean) => void;
   /** Affiche le résultat d'une action serveur ; renvoie true si elle a réussi. */
@@ -32,7 +34,17 @@ export function useApp() {
   return app;
 }
 
-export function AppProvider({ channels, children }: { channels: ChannelDTO[]; children: React.ReactNode }) {
+export function AppProvider({
+  channels,
+  signatures,
+  sets,
+  children,
+}: {
+  channels: ChannelDTO[];
+  signatures: SignatureDTO[];
+  sets: SetDTO[];
+  children: React.ReactNode;
+}) {
   const [composer, setComposer] = useState<{ key: number; init: ComposerInit } | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);
@@ -54,7 +66,10 @@ export function AppProvider({ channels, children }: { channels: ChannelDTO[]; ch
 
   const openComposer = useCallback((init: ComposerInit = {}) => setComposer({ key: ++seq.current, init }), []);
 
-  const app = useMemo(() => ({ channels, openComposer, toast, report }), [channels, openComposer, toast, report]);
+  const app = useMemo(
+    () => ({ channels, signatures, sets, openComposer, toast, report }),
+    [channels, signatures, sets, openComposer, toast, report],
+  );
 
   return (
     <Ctx.Provider value={app}>

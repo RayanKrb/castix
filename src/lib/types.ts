@@ -14,7 +14,13 @@ export type TargetDTO = {
   status: "PENDING" | "PUBLISHED" | "FAILED";
   url: string | null;
   error: string | null;
+  /** Texte propre à ce canal, sinon null (texte global). */
+  content: string | null;
 };
+
+export type SignatureDTO = { id: string; name: string; content: string; isDefault: boolean };
+
+export type SetDTO = { id: string; name: string; channelIds: string[] };
 
 export type PostStatus = "DRAFT" | "SCHEDULED" | "PUBLISHING" | "PUBLISHED" | "PARTIAL" | "FAILED";
 

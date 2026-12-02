@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { saveClient } from "./apps";
 import { upsertChannel } from "./channels";
 import { db } from "./db";
-import { MAX_MEDIA, isSafeMediaId, isVideo } from "./media";
+import { unlink } from "node:fs/promises";
+import { MAX_MEDIA, isSafeMediaId, isVideo, mediaPath } from "./media";
+import { listMedia } from "./queries";
 import { getProvider } from "./providers";
 import { countChars, providerMeta } from "./providers/meta";
 import { ProviderError } from "./providers/types";
@@ -59,6 +61,8 @@ export type SavePostInput = {
   channelIds: string[];
   media: MediaDTO[];
   settings?: PostSettings;
+  /** Texte propre à certains canaux : { identifiant du canal : texte }. */
+  overrides?: Record<string, string>;
   scheduledAt: string | null;
   mode: "draft" | "schedule" | "now";
 };
@@ -87,13 +91,18 @@ export async function savePost(input: SavePostInput): Promise<Result> {
   if (hasVideo && media.length > 1) return fail("Une vidéo ne peut pas être accompagnée d'autres médias.");
   const channelIds = [...new Set(input.channelIds ?? [])];
   const channels = await db.channel.findMany({ where: { id: { in: channelIds } } });
+  // Texte réellement publié sur un canal : sa version propre si elle existe et diffère du global.
+  const override = (id: string) => {
+    const text = input.overrides?.[id]?.trim();
+    return text && text !== content ? text : null;
+  };
 
   if (input.mode !== "draft") {
     if (!content && media.length === 0) return fail("Écris quelque chose avant de publier.");
     if (channels.length === 0) return fail("Choisis au moins un canal.");
     for (const c of channels) {
       const meta = providerMeta(c.provider);
-      const over = countChars(content) - meta.maxLength;
+      const over = countChars(override(c.id) ?? content) - meta.maxLength;
       if (over > 0) return fail(`Trop long pour ${meta.name} : ${over} caractère${over > 1 ? "s" : ""} en trop.`);
       if (meta.media.requires === "video" && !hasVideo) return fail(`${meta.name} demande une vidéo.`);
       if (meta.media.requires === "media" && media.length === 0) return fail(`${meta.name} demande une image ou une vidéo.`);
@@ -114,7 +123,7 @@ export async function savePost(input: SavePostInput): Promise<Result> {
 
   const status = input.mode === "draft" ? "DRAFT" : input.mode === "schedule" ? "SCHEDULED" : "PUBLISHING";
   const data = { content, media: JSON.stringify(media), settings: JSON.stringify(settings), status, scheduledAt };
-  const targets = channels.map((c) => ({ channelId: c.id }));
+  const targets = channels.map((c) => ({ channelId: c.id, content: override(c.id) }));
 
   let id = input.id;
   if (id) {
@@ -165,4 +174,62 @@ export async function deletePost(id: string): Promise<Result> {
   if (deleted.count === 0) return fail("Publication en cours, réessaie dans un instant.");
   refresh();
   return { ok: true, notice: "Post supprimé." };
+}
+
+// ───────── Médiathèque ─────────
+
+export async function fetchMedia(): Promise<MediaDTO[]> {
+  return listMedia();
+}
+
+export async function deleteMedia(id: string): Promise<Result> {
+  if (!isSafeMediaId(id)) return fail("Média introuvable.");
+  const used = await db.post.count({
+    where: { media: { contains: id }, status: { in: ["DRAFT", "SCHEDULED", "PUBLISHING"] } },
+  });
+  if (used > 0) {
+    return fail(`Ce média est utilisé dans ${used} post${used > 1 ? "s" : ""} pas encore publié${used > 1 ? "s" : ""}.`);
+  }
+  await db.media.deleteMany({ where: { id } });
+  await unlink(mediaPath(id)).catch(() => null);
+  refresh();
+  return { ok: true, notice: "Média supprimé." };
+}
+
+// ───────── Signatures et sets ─────────
+
+export async function saveSignature(input: { id?: string; name: string; content: string; isDefault: boolean }): Promise<Result> {
+  const name = (input.name ?? "").trim().slice(0, 60);
+  const content = (input.content ?? "").trim().slice(0, 2000);
+  if (!name || !content) return fail("Donne un nom et un contenu à la signature.");
+  if (input.isDefault) await db.signature.updateMany({ data: { isDefault: false } });
+  const data = { name, content, isDefault: !!input.isDefault };
+  if (input.id) await db.signature.update({ where: { id: input.id }, data });
+  else await db.signature.create({ data });
+  refresh();
+  return { ok: true, notice: "Signature enregistrée." };
+}
+
+export async function deleteSignature(id: string): Promise<Result> {
+  await db.signature.deleteMany({ where: { id } });
+  refresh();
+  return { ok: true, notice: "Signature supprimée." };
+}
+
+export async function saveSet(input: { id?: string; name: string; channelIds: string[] }): Promise<Result> {
+  const name = (input.name ?? "").trim().slice(0, 60);
+  const ids = [...new Set(input.channelIds ?? [])];
+  if (!name) return fail("Donne un nom au set.");
+  if (ids.length === 0) return fail("Choisis au moins un canal.");
+  const data = { name, channelIds: JSON.stringify(ids) };
+  if (input.id) await db.channelSet.update({ where: { id: input.id }, data });
+  else await db.channelSet.create({ data });
+  refresh();
+  return { ok: true, notice: "Set enregistré." };
+}
+
+export async function deleteSet(id: string): Promise<Result> {
+  await db.channelSet.deleteMany({ where: { id } });
+  refresh();
+  return { ok: true, notice: "Set supprimé." };
 }

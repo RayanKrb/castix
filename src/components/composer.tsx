@@ -1,10 +1,26 @@
 "use client";
 
-import { CalendarClock, Copy, ExternalLink, ImagePlus, LoaderCircle, RotateCw, Send, Trash2, TriangleAlert, X } from "lucide-react";
+import {
+  CalendarClock,
+  Check,
+  Copy,
+  ExternalLink,
+  ImagePlus,
+  Images,
+  LoaderCircle,
+  PenLine,
+  RotateCw,
+  Send,
+  Signature,
+  Trash2,
+  TriangleAlert,
+  Undo2,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, useTransition } from "react";
-import { deletePost, retryPost, savePost } from "@/lib/actions";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { deletePost, fetchMedia, retryPost, savePost } from "@/lib/actions";
 import { countChars, providerMeta } from "@/lib/providers/meta";
 import type { ChannelDTO, MediaDTO, PostSettings, Visibility } from "@/lib/types";
 import type { ComposerInit } from "./app-context";
@@ -33,12 +49,21 @@ function nextHour() {
 }
 
 export function Composer({ init, onClose }: { init: ComposerInit; onClose: () => void }) {
-  const { channels, report, toast, openComposer } = useApp();
+  const { channels, signatures, sets, report, toast, openComposer } = useApp();
   const router = useRouter();
   const post = init.post;
   const locked = !!post && ["PUBLISHED", "PARTIAL", "PUBLISHING"].includes(post.status);
 
-  const [content, setContent] = useState(post?.content ?? init.seed?.content ?? "");
+  const [content, setContent] = useState(() => {
+    if (post) return post.content;
+    if (init.seed) return init.seed.content;
+    // Nouveau post : la signature par défaut est déjà en place.
+    const auto = signatures.find((s) => s.isDefault);
+    return auto ? `\n\n${auto.content}` : "";
+  });
+  const [overrides, setOverrides] = useState<Record<string, string>>(() =>
+    Object.fromEntries((post?.targets ?? []).filter((t) => t.content !== null).map((t) => [t.channelId, t.content!])),
+  );
   const [media, setMedia] = useState<MediaDTO[]>(post?.media ?? init.seed?.media ?? []);
   const [settings, setSettings] = useState<PostSettings>(post?.settings ?? init.seed?.settings ?? {});
   const [selected, setSelected] = useState<string[]>(() => {
@@ -50,7 +75,10 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
   const [when, setWhen] = useState(() =>
     toLocalInput(post?.scheduledAt && !locked ? new Date(post.scheduledAt) : (init.date ?? nextHour())),
   );
-  const [preview, setPreview] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("global");
+  const [side, setSide] = useState<"preview" | "library">("preview");
+  const [library, setLibrary] = useState<MediaDTO[] | null>(null);
+  const [signatureMenu, setSignatureMenu] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -58,18 +86,33 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
   const fileInput = useRef<HTMLInputElement>(null);
 
   const chosen = channels.filter((c) => selected.includes(c.id));
-  const length = useMemo(() => countChars(content), [content]);
-  const limits = useMemo(() => {
+  // Onglet d'édition : « global » ou un canal choisi (retour au global si le canal est désélectionné).
+  const tab = chosen.some((c) => c.id === activeTab) ? activeTab : "global";
+  const tabChannel = chosen.find((c) => c.id === tab);
+  const custom = tab !== "global" && overrides[tab] !== undefined;
+  const text = tab === "global" ? content : (overrides[tab] ?? content);
+  const effective = (c: ChannelDTO) => overrides[c.id] ?? content;
+
+  const metas = useMemo(() => {
     const seen = new Map<string, ReturnType<typeof providerMeta>>();
     for (const c of chosen) seen.set(c.provider, providerMeta(c.provider));
-    return [...seen.values()].sort((a, b) => a.maxLength - b.maxLength);
+    return [...seen.values()];
   }, [chosen]);
-  const tooLong = limits.some((l) => length > l.maxLength);
-  const wantsTitle = limits.some((l) => l.options?.includes("title"));
-  const wantsVisibility = limits.some((l) => l.options?.includes("visibility"));
+  const counts = chosen.map((c) => {
+    const meta = providerMeta(c.provider);
+    const length = countChars(overrides[c.id] ?? content);
+    return { channel: c, meta, length, over: length - meta.maxLength, custom: overrides[c.id] !== undefined };
+  });
+  // Un compteur par réseau, sauf si un canal a son propre texte.
+  const chips = counts.filter(
+    (x, i) => x.custom || counts.findIndex((y) => !y.custom && y.meta.id === x.meta.id) === i,
+  );
+  const tooLong = counts.some((x) => x.over > 0);
+  const wantsTitle = metas.some((l) => l.options?.includes("title"));
+  const wantsVisibility = metas.some((l) => l.options?.includes("visibility"));
   const hasVideo = media.some(isVideo);
   // Ce que les canaux choisis exigent et que le post n'a pas encore.
-  const missing = limits
+  const missing = metas
     .map((l) =>
       l.media.requires === "video" && !hasVideo
         ? `${l.name} demande une vidéo.`
@@ -80,21 +123,43 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
             : null,
     )
     .filter((m) => m !== null);
-  const previewChannel = chosen.find((c) => c.id === preview) ?? chosen[0];
+  const previewChannel = tabChannel ?? chosen[0];
+
+  useEffect(() => {
+    if (side === "library" && library === null) void fetchMedia().then(setLibrary);
+  }, [side, library]);
 
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+
+  function write(value: string) {
+    if (tab === "global") setContent(value);
+    else setOverrides((o) => ({ ...o, [tab]: value }));
+  }
+
+  function resetToGlobal() {
+    setOverrides((o) => {
+      const { [tab]: _, ...rest } = o;
+      return rest;
+    });
+  }
+
+  /** Ajoute un média au post en respectant les règles (4 images, ou une seule vidéo). */
+  function canAdd(current: MediaDTO[], incoming: { mime?: string; type?: string }) {
+    if (current.some(isVideo) || (isVideo(incoming) && current.length > 0)) {
+      toast("Une vidéo doit être le seul média du post.", true);
+      return false;
+    }
+    if (current.length >= MAX_MEDIA) {
+      toast(`${MAX_MEDIA} images maximum par post.`, true);
+      return false;
+    }
+    return true;
+  }
 
   async function addFiles(files: File[]) {
     let current = media;
     for (const file of files) {
-      if (current.some(isVideo) || (isVideo(file) && current.length > 0)) {
-        toast("Une vidéo doit être le seul média du post.", true);
-        break;
-      }
-      if (current.length >= MAX_MEDIA) {
-        toast(`${MAX_MEDIA} images maximum par post.`, true);
-        break;
-      }
+      if (!canAdd(current, file)) break;
       setUploading((n) => n + 1);
       try {
         const body = new FormData();
@@ -105,6 +170,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
         else {
           current = [...current, data];
           setMedia(current);
+          setLibrary((l) => (l ? [data, ...l] : l));
         }
       } catch {
         toast("L'envoi du fichier a échoué.", true);
@@ -112,6 +178,11 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
         setUploading((n) => n - 1);
       }
     }
+  }
+
+  function pick(m: MediaDTO) {
+    if (media.some((x) => x.id === m.id)) setMedia((list) => list.filter((x) => x.id !== m.id));
+    else if (canAdd(media, m)) setMedia((list) => [...list, m]);
   }
 
   function done() {
@@ -128,6 +199,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
       channelIds: selected,
       media,
       settings,
+      overrides: Object.fromEntries(Object.entries(overrides).filter(([id]) => selected.includes(id))),
       scheduledAt: when ? new Date(when).toISOString() : null,
       mode,
     });
@@ -144,14 +216,10 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
     if (report(result)) done();
   }
 
-  function duplicate() {
-    openComposer({ seed: { content, media, settings, channelIds: selected } });
-  }
-
   const working = busy !== null || uploading > 0;
 
   return (
-    <Modal onClose={onClose} label={post ? "Modifier le post" : "Nouveau post"} className="sm:max-w-[980px]">
+    <Modal onClose={onClose} label={post ? "Modifier le post" : "Nouveau post"} className="sm:max-w-[1020px]">
       <div className="flex items-center justify-between border-b border-line py-3 pl-6 pr-3">
         <div className="flex items-center gap-3">
           <h2 className="text-[17px] font-semibold tracking-tight">
@@ -162,7 +230,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
         <CloseButton onClick={onClose} />
       </div>
 
-      <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[minmax(0,1fr)_360px] md:overflow-hidden">
+      <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[minmax(0,1fr)_380px] md:overflow-hidden">
         {/* Éditeur */}
         <div className="flex min-h-0 flex-col gap-4 p-6 md:overflow-y-auto">
           {channels.length === 0 ? (
@@ -174,7 +242,20 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
             </div>
           ) : (
             <div>
-              <p className="pb-2 text-xs font-medium text-sub">Publier sur</p>
+              <div className="flex flex-wrap items-center gap-2 pb-2">
+                <p className="mr-auto text-xs font-medium text-sub">Publier sur</p>
+                {!locked &&
+                  sets.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setSelected(s.channelIds.filter((id) => channels.some((c) => c.id === id)))}
+                      className="h-6 rounded-full bg-muted px-2.5 text-xs font-medium text-sub transition hover:bg-line hover:text-fg"
+                    >
+                      {s.name}
+                    </button>
+                  ))}
+              </div>
               <div className="flex flex-wrap gap-2">
                 {channels.map((c) => {
                   const on = selected.includes(c.id);
@@ -213,20 +294,61 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
               void addFiles([...e.dataTransfer.files].filter((f) => /^(image|video)\//.test(f.type)));
             }}
           >
+            {/* Texte global ou propre à un canal */}
+            {chosen.length > 0 && (
+              <div className="flex items-center gap-1 overflow-x-auto border-b border-line px-2.5 py-2">
+                <TabButton active={tab === "global"} onClick={() => setActiveTab("global")}>
+                  Global
+                </TabButton>
+                {chosen.map((c) => (
+                  <TabButton key={c.id} active={tab === c.id} onClick={() => setActiveTab(c.id)}>
+                    <ProviderDot provider={c.provider} size={16} />
+                    <span className="max-w-[110px] truncate">{c.name}</span>
+                    {overrides[c.id] !== undefined && <span className="size-1.5 rounded-full bg-accent" title="Texte personnalisé" />}
+                  </TabButton>
+                ))}
+              </div>
+            )}
+
+            {tabChannel && !locked && (
+              <div className="flex items-center justify-between gap-3 px-5 pt-3 text-[13px] text-sub">
+                {custom ? (
+                  <>
+                    <span>Texte propre à {tabChannel.name} : le global ne le modifie plus.</span>
+                    <Button variant="ghost" size="sm" onClick={resetToGlobal}>
+                      <Undo2 className="size-3.5" />
+                      Revenir au global
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <span>{tabChannel.name} reprend le texte global.</span>
+                    <Button variant="soft" size="sm" onClick={() => setOverrides((o) => ({ ...o, [tab]: content }))}>
+                      <PenLine className="size-3.5" />
+                      Personnaliser
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+
             <textarea
               autoFocus={!locked}
-              readOnly={locked}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
+              readOnly={locked || (tab !== "global" && !custom)}
+              value={text}
+              onChange={(e) => write(e.target.value)}
               onPaste={(e) => {
-                const files = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/"));
+                const files = [...e.clipboardData.files].filter((f) => /^(image|video)\//.test(f.type));
                 if (files.length && !locked) {
                   e.preventDefault();
                   void addFiles(files);
                 }
               }}
               placeholder="Quoi de neuf à diffuser ?"
-              className="min-h-[190px] flex-1 resize-none bg-transparent px-5 pt-4 text-[15px] leading-relaxed outline-none placeholder:text-faint"
+              className={cn(
+                "min-h-[180px] flex-1 resize-none bg-transparent px-5 pt-4 text-[15px] leading-relaxed outline-none placeholder:text-faint",
+                tab !== "global" && !custom && "text-sub",
+              )}
             />
 
             {(media.length > 0 || uploading > 0) && (
@@ -254,7 +376,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
               </div>
             )}
 
-            <div className="flex items-center gap-2 px-3 pb-3 pt-1">
+            <div className="flex flex-wrap items-center gap-1 px-3 pb-3 pt-1">
               {!locked && (
                 <>
                   <input
@@ -275,30 +397,62 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
                     onClick={() => fileInput.current?.click()}
                   >
                     <ImagePlus className="size-4" />
-                    Image ou vidéo
+                    Importer
                   </Button>
+                  <Button
+                    variant={side === "library" ? "soft" : "ghost"}
+                    size="sm"
+                    onClick={() => setSide((s) => (s === "library" ? "preview" : "library"))}
+                  >
+                    <Images className="size-4" />
+                    Médiathèque
+                  </Button>
+                  {signatures.length > 0 && (
+                    <div className="relative">
+                      <Button variant="ghost" size="sm" onClick={() => setSignatureMenu((o) => !o)} aria-expanded={signatureMenu}>
+                        <Signature className="size-4" />
+                        Signature
+                      </Button>
+                      {signatureMenu && (
+                        <div className="animate-pop absolute bottom-full left-0 z-10 mb-1 flex w-56 flex-col rounded-2xl border border-line bg-surface p-1 shadow-card">
+                          {signatures.map((s) => (
+                            <button
+                              key={s.id}
+                              type="button"
+                              disabled={tab !== "global" && !custom}
+                              onClick={() => {
+                                write(`${text.trimEnd()}\n\n${s.content}`);
+                                setSignatureMenu(false);
+                              }}
+                              className="rounded-xl px-3 py-2 text-left text-sm transition hover:bg-muted disabled:opacity-40"
+                            >
+                              <span className="block font-medium">{s.name}</span>
+                              <span className="block truncate text-xs text-sub">{s.content}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
               <div className="ml-auto flex flex-wrap justify-end gap-1.5">
-                {limits.length === 0 ? (
-                  <span className="px-2 font-mono text-xs text-faint">{length}</span>
+                {chips.length === 0 ? (
+                  <span className="px-2 font-mono text-xs text-faint">{countChars(content)}</span>
                 ) : (
-                  limits.map((l) => {
-                    const over = length > l.maxLength;
-                    return (
-                      <span
-                        key={l.id}
-                        className={cn(
-                          "flex h-7 items-center gap-1.5 rounded-full px-2 font-mono text-xs tabular-nums",
-                          over ? "bg-bad-soft font-semibold text-bad" : "text-sub",
-                        )}
-                        title={`${l.name} : ${l.maxLength} caractères maximum`}
-                      >
-                        <ProviderDot provider={l.id} size={14} />
-                        {over ? `−${length - l.maxLength}` : `${length}/${l.maxLength}`}
-                      </span>
-                    );
-                  })
+                  chips.map((x) => (
+                    <span
+                      key={x.custom ? x.channel.id : x.meta.id}
+                      className={cn(
+                        "flex h-7 items-center gap-1.5 rounded-full px-2 font-mono text-xs tabular-nums",
+                        x.over > 0 ? "bg-bad-soft font-semibold text-bad" : "text-sub",
+                      )}
+                      title={`${x.custom ? x.channel.name : x.meta.name} : ${x.meta.maxLength} caractères maximum`}
+                    >
+                      <ProviderDot provider={x.meta.id} size={14} />
+                      {x.over > 0 ? `−${x.over}` : `${x.length}/${x.meta.maxLength}`}
+                    </span>
+                  ))
                 )}
               </div>
             </div>
@@ -357,11 +511,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
                     <ChannelAvatar channel={c} size={24} />
                     <div className="min-w-0 flex-1">
                       <span className="font-medium">{c.name}</span>
-                      {t.status === "FAILED" ? (
-                        <p className="text-bad">{t.error}</p>
-                      ) : (
-                        <p className="text-ok">Publié</p>
-                      )}
+                      {t.status === "FAILED" ? <p className="text-bad">{t.error}</p> : <p className="text-ok">Publié</p>}
                     </div>
                     {t.url && (
                       <a
@@ -387,30 +537,65 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
           )}
         </div>
 
-        {/* Aperçu */}
+        {/* Aperçu ou médiathèque */}
         <div className="flex min-h-0 flex-col gap-3 border-t border-line bg-bg p-6 md:overflow-y-auto md:border-l md:border-t-0">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-sub">Aperçu</p>
-            {chosen.length > 1 && (
-              <div className="flex gap-1">
-                {chosen.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setPreview(c.id)}
-                    aria-label={`Aperçu ${c.name}`}
-                    className={cn(
-                      "rounded-full p-0.5 transition",
-                      previewChannel?.id === c.id ? "ring-2 ring-accent" : "opacity-50 hover:opacity-100",
-                    )}
-                  >
-                    <ChannelAvatar channel={c} size={22} badge={false} />
-                  </button>
-                ))}
+          {side === "library" ? (
+            <>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-sub">Médiathèque</p>
+                <Button variant="ghost" size="sm" onClick={() => setSide("preview")}>
+                  Voir l'aperçu
+                </Button>
               </div>
-            )}
-          </div>
-          <PostPreview channel={previewChannel} content={content} media={media} title={settings.title} />
+              {library === null ? (
+                <div className="grid flex-1 place-items-center py-12 text-sub">
+                  <LoaderCircle className="size-5 animate-spin" />
+                </div>
+              ) : library.length === 0 ? (
+                <p className="rounded-3xl border border-dashed border-line px-6 py-12 text-center text-sm text-sub">
+                  Ta médiathèque est vide. Les fichiers que tu importes s'y rangent tout seuls.
+                </p>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  {library.map((m) => {
+                    const on = media.some((x) => x.id === m.id);
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => pick(m)}
+                        aria-pressed={on}
+                        title={m.name}
+                        className={cn(
+                          "relative aspect-square overflow-hidden rounded-2xl border-2 transition",
+                          on ? "border-accent" : "border-transparent hover:border-line",
+                        )}
+                      >
+                        <MediaThumb media={m} className="size-full bg-muted object-cover" />
+                        {on && (
+                          <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-accent text-white">
+                            <Check className="size-3" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="text-xs font-medium text-sub">
+                Aperçu{previewChannel ? ` · ${previewChannel.name}` : ""}
+              </p>
+              <PostPreview
+                channel={previewChannel}
+                content={previewChannel ? effective(previewChannel) : content}
+                media={media}
+                title={settings.title}
+              />
+            </>
+          )}
         </div>
       </div>
 
@@ -436,7 +621,10 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
                 Réessayer les échecs
               </Button>
             )}
-            <Button variant="solid" onClick={duplicate}>
+            <Button
+              variant="solid"
+              onClick={() => openComposer({ seed: { content, media, settings, channelIds: selected } })}
+            >
               <Copy className="size-4" />
               Dupliquer
             </Button>
@@ -469,6 +657,22 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
         )}
       </div>
     </Modal>
+  );
+}
+
+function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        "flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition",
+        active ? "bg-surface text-fg shadow-sm ring-1 ring-line" : "text-sub hover:text-fg",
+      )}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -523,7 +727,7 @@ function PostPreview({
     );
   }
   const meta = providerMeta(channel.provider);
-  const [fits, overflow] = splitAt(content, meta.maxLength);
+  const [fits, overflow] = splitAt(content.trim(), meta.maxLength);
   const title = meta.options?.includes("title") ? rawTitle : undefined;
 
   return (
@@ -536,7 +740,7 @@ function PostPreview({
         </div>
       </div>
       {title && <p className="pt-3 text-[15px] font-semibold leading-snug">{title}</p>}
-      {content ? (
+      {fits ? (
         <p className="whitespace-pre-wrap break-words pt-3 text-sm leading-relaxed">
           <Rich text={fits} color={meta.color} />
           {overflow && <mark className="rounded bg-bad-soft text-bad">{overflow}</mark>}

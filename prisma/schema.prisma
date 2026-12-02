@@ -37,6 +37,7 @@ model PostTarget {
   id          String    @id @default(cuid())
   postId      String
   channelId   String
+  content     String? // texte propre à ce canal ; vide = texte global du post
   status      String    @default("PENDING") // PENDING | PUBLISHED | FAILED
   url         String?
   error       String?
@@ -52,4 +53,30 @@ model ProviderApp {
   provider    String   @id
   credentials String // JSON chiffré : { clientId, clientSecret }
   updatedAt   DateTime @updatedAt
+}
+
+// Médiathèque : un enregistrement par fichier de data/uploads.
+model Media {
+  id        String   @id // nom du fichier
+  name      String
+  mime      String
+  size      Int
+  createdAt DateTime @default(now())
+}
+
+// Bloc de texte réutilisable ajouté à la fin d'un post.
+model Signature {
+  id        String   @id @default(cuid())
+  name      String
+  content   String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+// Sélection de canaux enregistrée.
+model ChannelSet {
+  id         String   @id @default(cuid())
+  name       String
+  channelIds String // JSON : identifiants de canaux
+  createdAt  DateTime @default(now())
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, LayoutList, Moon, PenLine, Plus, Radio, Sun } from "lucide-react";
+import { CalendarDays, Images, LayoutList, Moon, PenLine, Plus, Radio, Settings2, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useApp } from "./app-context";
@@ -9,7 +9,9 @@ import { Button, ChannelAvatar, Logo, cn } from "./ui";
 const NAV = [
   { href: "/calendar", label: "Calendrier", icon: CalendarDays },
   { href: "/posts", label: "Publications", icon: LayoutList },
+  { href: "/media", label: "Médiathèque", icon: Images },
   { href: "/channels", label: "Canaux", icon: Radio },
+  { href: "/settings", label: "Réglages", icon: Settings2 },
 ];
 
 function toggleTheme() {
