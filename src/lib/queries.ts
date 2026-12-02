@@ -71,7 +71,13 @@ export async function listMedia(): Promise<MediaDTO[]> {
 
 export async function listSignatures(): Promise<SignatureDTO[]> {
   const rows = await db.signature.findMany({ orderBy: { createdAt: "asc" } });
-  return rows.map(({ id, name, content, isDefault }) => ({ id, name, content, isDefault }));
+  return rows.map(({ id, name, content, isDefault, kind }) => ({
+    id,
+    name,
+    content,
+    isDefault,
+    kind: kind === "hashtags" ? ("hashtags" as const) : ("signature" as const),
+  }));
 }
 
 export async function listSets(): Promise<SetDTO[]> {

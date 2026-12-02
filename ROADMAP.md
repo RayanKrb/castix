@@ -26,6 +26,7 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 | Médiathèque | ✅ | Page dédiée et sélection depuis l'éditeur. |
 | Signatures | ✅ | Insertion en un clic, signature par défaut. |
 | Sets (sélections de canaux enregistrées) | ✅ | |
+| Groupes de hashtags | ✅ | Propre à Castix : séries de hashtags enregistrées, insérées en un clic. |
 | Options par réseau (titre, visibilité…) | 🟡 | YouTube et TikTok. |
 | Fils et commentaires (post en plusieurs parties) | 🟡 | Texte seulement, sur 7 réseaux. Manquent les délais entre parties et les médias par partie. |
 | Tags colorés | ✅ | Création dans l'éditeur, filtre dans Publications. |

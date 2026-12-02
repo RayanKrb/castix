@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Hash,
   ImagePlus,
   Images,
   Link2,
@@ -61,7 +62,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
     if (post) return post.content;
     if (init.seed) return init.seed.content;
     // Nouveau post : la signature par défaut est déjà en place.
-    const auto = signatures.find((s) => s.isDefault);
+    const auto = signatures.find((s) => s.isDefault && s.kind === "signature");
     return auto ? `\n\n${auto.content}` : "";
   });
   const [overrides, setOverrides] = useState<Record<string, string>>(() =>
@@ -86,6 +87,9 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
   const [side, setSide] = useState<"preview" | "library">("preview");
   const [library, setLibrary] = useState<MediaDTO[] | null>(null);
   const [signatureMenu, setSignatureMenu] = useState(false);
+  const [hashtagMenu, setHashtagMenu] = useState(false);
+  const blocks = signatures.filter((s) => s.kind === "signature");
+  const hashtagGroups = signatures.filter((s) => s.kind === "hashtags");
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -455,7 +459,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
                     <Images className="size-4" />
                     Médiathèque
                   </Button>
-                  {signatures.length > 0 && (
+                  {blocks.length > 0 && (
                     <div className="relative">
                       <Button variant="ghost" size="sm" onClick={() => setSignatureMenu((o) => !o)} aria-expanded={signatureMenu}>
                         <Signature className="size-4" />
@@ -463,7 +467,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
                       </Button>
                       {signatureMenu && (
                         <div className="animate-pop absolute bottom-full left-0 z-10 mb-1 flex w-56 flex-col rounded-2xl border border-line bg-surface p-1 shadow-card">
-                          {signatures.map((s) => (
+                          {blocks.map((s) => (
                             <button
                               key={s.id}
                               type="button"
@@ -482,6 +486,40 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
                       )}
                     </div>
                   )}
+                  <div className="relative">
+                    <Button variant="ghost" size="sm" onClick={() => setHashtagMenu((o) => !o)} aria-expanded={hashtagMenu}>
+                      <Hash className="size-4" />
+                      Hashtags
+                    </Button>
+                    {hashtagMenu && (
+                      <div className="animate-pop absolute bottom-full left-0 z-10 mb-1 flex w-64 flex-col rounded-2xl border border-line bg-surface p-1 shadow-card">
+                        {hashtagGroups.length === 0 ? (
+                          <p className="px-3 py-2.5 text-[13px] text-sub">
+                            Aucun groupe de hashtags.{" "}
+                            <Link href="/settings#hashtags" onClick={onClose} className="font-medium text-accent hover:underline">
+                              En créer un
+                            </Link>
+                          </p>
+                        ) : (
+                          hashtagGroups.map((g) => (
+                            <button
+                              key={g.id}
+                              type="button"
+                              disabled={tab !== "global" && !custom}
+                              onClick={() => {
+                                write(`${text.trimEnd()}\n\n${g.content}`);
+                                setHashtagMenu(false);
+                              }}
+                              className="rounded-xl px-3 py-2 text-left text-sm transition hover:bg-muted disabled:opacity-40"
+                            >
+                              <span className="block font-medium">{g.name}</span>
+                              <span className="block truncate text-xs text-sub">{g.content}</span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </>
               )}
               <div className="ml-auto flex flex-wrap justify-end gap-1.5">

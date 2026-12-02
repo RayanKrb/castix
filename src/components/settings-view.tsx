@@ -12,7 +12,11 @@ const INPUT =
   "h-10 rounded-full border border-line bg-bg px-4 text-sm outline-none transition placeholder:text-faint focus:border-faint";
 
 export function SettingsView({ top, children }: { top?: React.ReactNode; children?: React.ReactNode }) {
-  const { channels, signatures, sets, tags, report } = useApp();
+  const { channels, signatures: allBlocks, sets, tags, report } = useApp();
+  const signatures = allBlocks.filter((s) => s.kind === "signature");
+  const hashtagGroups = allBlocks.filter((s) => s.kind === "hashtags");
+  const [hashName, setHashName] = useState("");
+  const [hashContent, setHashContent] = useState("");
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
@@ -136,6 +140,79 @@ export function SettingsView({ top, children }: { top?: React.ReactNode; childre
             <Button type="submit" variant="primary" disabled={busy !== null}>
               {busy === "sig" ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
               Ajouter la signature
+            </Button>
+          </div>
+        </form>
+      </section>
+
+      {/* Groupes de hashtags */}
+      <section id="hashtags" className="flex scroll-mt-8 flex-col gap-3">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">Groupes de hashtags</h2>
+          <p className="text-sm text-sub">
+            Tes séries de hashtags habituelles, à insérer en un clic depuis le bouton « Hashtags » de l'éditeur.
+          </p>
+        </div>
+
+        {hashtagGroups.length > 0 && (
+          <ul className="flex flex-col gap-2">
+            {hashtagGroups.map((g) => (
+              <li key={g.id} className="flex items-start gap-3 rounded-3xl border border-line bg-surface p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{g.name}</p>
+                  <p className="break-words pt-1 text-sm text-accent">{g.content}</p>
+                </div>
+                <Button
+                  variant="danger"
+                  size="icon"
+                  className="size-8"
+                  aria-label={`Supprimer le groupe ${g.name}`}
+                  disabled={busy !== null}
+                  onClick={() => run(`hx-${g.id}`, () => deleteSignature(g.id))}
+                >
+                  {busy === `hx-${g.id}` ? <LoaderCircle className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <form
+          className="flex flex-col gap-3 rounded-3xl border border-dashed border-line p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(
+              "hash",
+              () => saveSignature({ name: hashName, content: hashContent, isDefault: false, kind: "hashtags" }),
+              () => {
+                setHashName("");
+                setHashContent("");
+              },
+            );
+          }}
+        >
+          <input
+            required
+            value={hashName}
+            onChange={(e) => setHashName(e.target.value)}
+            placeholder="Nom (ex. Montage vidéo)"
+            aria-label="Nom du groupe de hashtags"
+            className={INPUT}
+          />
+          <textarea
+            required
+            value={hashContent}
+            onChange={(e) => setHashContent(e.target.value)}
+            placeholder="Colle ou tape tes hashtags : montage, edit, #capcut, davinci…"
+            aria-label="Hashtags du groupe"
+            rows={2}
+            className="resize-none rounded-2xl border border-line bg-bg px-4 py-3 text-sm outline-none transition placeholder:text-faint focus:border-faint"
+          />
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs text-faint">Le # est ajouté tout seul, les doublons sont retirés.</span>
+            <Button type="submit" variant="primary" disabled={busy !== null}>
+              {busy === "hash" ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
+              Ajouter le groupe
             </Button>
           </div>
         </form>

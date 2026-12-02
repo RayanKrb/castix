@@ -29,7 +29,8 @@ export type TargetDTO = {
   content: string | null;
 };
 
-export type SignatureDTO = { id: string; name: string; content: string; isDefault: boolean };
+/** Bloc de texte réutilisable : une signature, ou un groupe de hashtags. */
+export type SignatureDTO = { id: string; name: string; content: string; isDefault: boolean; kind: "signature" | "hashtags" };
 
 export type SetDTO = { id: string; name: string; channelIds: string[] };
 

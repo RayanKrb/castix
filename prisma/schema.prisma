@@ -86,6 +86,7 @@ model Signature {
   id        String   @id @default(cuid())
   name      String
   content   String
+  kind      String   @default("signature") // signature | hashtags
   isDefault Boolean  @default(false)
   createdAt DateTime @default(now())
 }

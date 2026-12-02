@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Eye, EyeOff, TriangleAlert } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -8,7 +8,6 @@ import { login, register } from "@/lib/auth-actions";
 import { LogoLoader, LogoMark, ProviderLogo, cn } from "./ui";
 
 const NETWORKS = ["youtube", "tiktok", "instagram", "x", "linkedin", "facebook", "bluesky", "mastodon", "discord", "telegram"];
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function GoogleMark() {
   return (
@@ -81,10 +80,7 @@ function strength(password: string) {
   return score;
 }
 
-/**
- * Connexion et inscription en deux étapes : d'abord l'adresse e-mail (ou Google),
- * puis le mot de passe, avec le nom en plus à l'inscription.
- */
+/** Connexion et inscription : Google, ou e-mail et mot de passe (avec le nom à l'inscription). */
 export function AuthForm({
   mode,
   invite,
@@ -97,7 +93,6 @@ export function AuthForm({
   initialError?: string;
 }) {
   const router = useRouter();
-  const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -110,10 +105,6 @@ export function AuthForm({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (step === 1) {
-      if (!EMAIL.test(email.trim())) return setError("Cette adresse e-mail n'a pas l'air valide.");
-      return setStep(2);
-    }
     setBusy(true);
     // Le logo animé tourne d'abord 1,2 s, puis on envoie la demande : dès que la session est ouverte,
     // Next recharge la page et redirige aussitôt, donc attendre après coup ne laisserait rien voir.
@@ -159,114 +150,84 @@ export function AuthForm({
         </div>
 
         <div className="w-full rounded-[32px] border border-line bg-surface/85 p-7 shadow-card backdrop-blur-xl sm:p-8">
-          {/* Progression */}
-          <div className="flex items-center gap-3 pb-6">
-            <span className="text-xs font-medium text-sub">Étape {step} sur 2</span>
-            <span className="flex flex-1 gap-1.5">
-              <span className="h-1 flex-1 rounded-full bg-accent" />
-              <span className={cn("h-1 flex-1 rounded-full transition-colors duration-300", step === 2 ? "bg-accent" : "bg-line")} />
-            </span>
-          </div>
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <a
+              href={`/api/auth/google/start${invite ? `?invite=${encodeURIComponent(invite)}` : ""}`}
+              className="flex h-[52px] items-center justify-center gap-3 rounded-2xl border border-[#dadce0] bg-white text-[15px] font-medium text-[#1f1f1f] transition hover:bg-[#f1f3f4] active:scale-[0.99]"
+            >
+              <GoogleMark />
+              Continuer avec Google
+            </a>
 
-          <form onSubmit={submit} noValidate={step === 1} className="flex flex-col gap-4">
-            {step === 1 ? (
-              <div key="step-1" className="rise-in flex flex-col gap-4">
-                <a
-                  href={`/api/auth/google/start${invite ? `?invite=${encodeURIComponent(invite)}` : ""}`}
-                  className="flex h-[52px] items-center justify-center gap-3 rounded-2xl border border-[#dadce0] bg-white text-[15px] font-medium text-[#1f1f1f] transition hover:bg-[#f1f3f4] active:scale-[0.99]"
-                >
-                  <GoogleMark />
-                  Continuer avec Google
-                </a>
+            <div className="flex items-center gap-4 py-1 text-xs font-medium text-faint">
+              <span className="h-px flex-1 bg-line" />
+              ou
+              <span className="h-px flex-1 bg-line" />
+            </div>
 
-                <div className="flex items-center gap-4 py-1 text-xs font-medium text-faint">
-                  <span className="h-px flex-1 bg-line" />
-                  ou
-                  <span className="h-px flex-1 bg-line" />
-                </div>
+            {signup && (
+              <Field label="Nom">
+                <input
+                  autoFocus
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  autoComplete="name"
+                  placeholder="Prénom et nom"
+                  className={INPUT}
+                />
+              </Field>
+            )}
 
-                <Field label="Adresse e-mail">
-                  <input
-                    autoFocus
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="email"
-                    placeholder="toi@exemple.com"
-                    className={INPUT}
-                  />
-                </Field>
-              </div>
-            ) : (
-              <div key="step-2" className="rise-in flex flex-col gap-4">
-                {/* Rappel de l'adresse, avec retour à l'étape 1 */}
+            <Field label="Adresse e-mail">
+              <input
+                required
+                autoFocus={!signup}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                placeholder="toi@exemple.com"
+                className={INPUT}
+              />
+            </Field>
+            <Field label="Mot de passe">
+              <span className="relative">
+                <input
+                  autoFocus={!signup}
+                  required
+                  type={show ? "text" : "password"}
+                  minLength={signup ? 8 : undefined}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={signup ? "new-password" : "current-password"}
+                  placeholder={signup ? "8 caractères minimum" : "Mot de passe"}
+                  className={cn(INPUT, "pr-12")}
+                />
                 <button
                   type="button"
-                  onClick={() => {
-                    setStep(1);
-                    setError(null);
-                  }}
-                  className="group flex h-11 items-center gap-2.5 self-start rounded-full bg-muted pl-2 pr-4 text-sm transition hover:bg-line"
+                  onClick={() => setShow((s) => !s)}
+                  aria-label={show ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                  className="absolute right-2.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-faint transition hover:bg-muted hover:text-fg"
                 >
-                  <span className="grid size-7 place-items-center rounded-full bg-surface text-sub transition group-hover:text-fg">
-                    <ArrowLeft className="size-4" />
-                  </span>
-                  <span className="max-w-[260px] truncate font-medium">{email.trim()}</span>
+                  {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
                 </button>
-
-                {signup && (
-                  <Field label="Nom">
-                    <input
-                      autoFocus
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      autoComplete="name"
-                      placeholder="Prénom et nom"
-                      className={INPUT}
-                    />
-                  </Field>
-                )}
-
-                <Field label="Mot de passe">
-                  <span className="relative">
-                    <input
-                      autoFocus={!signup}
-                      required
-                      type={show ? "text" : "password"}
-                      minLength={signup ? 8 : undefined}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      autoComplete={signup ? "new-password" : "current-password"}
-                      placeholder={signup ? "8 caractères minimum" : "Mot de passe"}
-                      className={cn(INPUT, "pr-12")}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShow((s) => !s)}
-                      aria-label={show ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-                      className="absolute right-2.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-faint transition hover:bg-muted hover:text-fg"
-                    >
-                      {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
-                    </button>
+              </span>
+              {signup && password && (
+                <span className="flex items-center gap-3">
+                  <span className="flex flex-1 gap-1">
+                    {[1, 2, 3, 4].map((i) => (
+                      <span
+                        key={i}
+                        className="h-1 flex-1 rounded-full transition-colors"
+                        style={{ background: i <= level ? STRENGTH[level].color : "var(--line)" }}
+                      />
+                    ))}
                   </span>
-                  {signup && password && (
-                    <span className="flex items-center gap-3">
-                      <span className="flex flex-1 gap-1">
-                        {[1, 2, 3, 4].map((i) => (
-                          <span
-                            key={i}
-                            className="h-1 flex-1 rounded-full transition-colors"
-                            style={{ background: i <= level ? STRENGTH[level].color : "var(--line)" }}
-                          />
-                        ))}
-                      </span>
-                      <span className="w-20 text-right text-xs text-sub">{STRENGTH[level].label}</span>
-                    </span>
-                  )}
-                </Field>
-              </div>
-            )}
+                  <span className="w-20 text-right text-xs text-sub">{STRENGTH[level].label}</span>
+                </span>
+              )}
+            </Field>
 
             {error && (
               <p role="alert" className="flex items-start gap-2.5 rounded-2xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
@@ -280,7 +241,7 @@ export function AuthForm({
               disabled={busy}
               className="group mt-1 flex h-[52px] items-center justify-center gap-2 rounded-2xl bg-accent text-[15px] font-semibold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
             >
-              {step === 1 ? "Continuer" : signup ? "Créer mon compte" : "Se connecter"}
+              {signup ? "Créer mon compte" : "Se connecter"}
               <ArrowRight className="size-[18px] transition-transform group-hover:translate-x-0.5" />
             </button>
           </form>

@@ -248,18 +248,31 @@ export async function deleteMedia(id: string): Promise<Result> {
 
 // ───────── Signatures et sets ─────────
 
-export async function saveSignature(input: { id?: string; name: string; content: string; isDefault: boolean }): Promise<Result> {
+export async function saveSignature(input: {
+  id?: string;
+  name: string;
+  content: string;
+  isDefault: boolean;
+  kind?: "signature" | "hashtags";
+}): Promise<Result> {
   const denied = await deny("ADMIN");
   if (denied) return denied;
   const name = (input.name ?? "").trim().slice(0, 60);
-  const content = (input.content ?? "").trim().slice(0, 2000);
-  if (!name || !content) return fail("Donne un nom et un contenu à la signature.");
-  if (input.isDefault) await db.signature.updateMany({ data: { isDefault: false } });
-  const data = { name, content, isDefault: !!input.isDefault };
+  const hashtags = input.kind === "hashtags";
+  let content = (input.content ?? "").trim().slice(0, 2000);
+  if (hashtags) {
+    // On accepte « mot, #mot autre » et on range tout en « #mot #mot #autre », sans doublon.
+    const words = content.split(/[\s,;]+/).map((w) => w.replace(/^#+/, "").replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean);
+    content = [...new Set(words)].slice(0, 60).map((w) => `#${w}`).join(" ");
+  }
+  if (!name || !content) return fail(hashtags ? "Donne un nom et au moins un hashtag." : "Donne un nom et un contenu à la signature.");
+  const isDefault = !hashtags && !!input.isDefault;
+  if (isDefault) await db.signature.updateMany({ data: { isDefault: false } });
+  const data = { name, content, isDefault, kind: hashtags ? "hashtags" : "signature" };
   if (input.id) await db.signature.update({ where: { id: input.id }, data });
   else await db.signature.create({ data });
   refresh();
-  return { ok: true, notice: "Signature enregistrée." };
+  return { ok: true, notice: hashtags ? "Groupe de hashtags enregistré." : "Signature enregistrée." };
 }
 
 export async function deleteSignature(id: string): Promise<Result> {
