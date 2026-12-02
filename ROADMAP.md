@@ -27,8 +27,8 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 | Signatures | ✅ | Insertion en un clic, signature par défaut. |
 | Sets (sélections de canaux enregistrées) | ✅ | |
 | Options par réseau (titre, visibilité…) | 🟡 | YouTube et TikTok. |
-| Fils et commentaires (post en plusieurs parties, délais) | ⬜ | |
-| Tags colorés | ⬜ | |
+| Fils et commentaires (post en plusieurs parties) | 🟡 | Texte seulement, sur 7 réseaux. Manquent les délais entre parties et les médias par partie. |
+| Tags colorés | ✅ | Création dans l'éditeur, filtre dans Publications. |
 | Liens courts avec statistiques de clics | ⬜ | |
 | Génération par IA (texte, images, vidéos) | ⬜ | Demande une clé d'API. |
 | Médias tiers (banques d'images, etc.) | ⬜ | |
@@ -41,7 +41,7 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 | Vue Jour | ⬜ | Dépend des créneaux horaires. |
 | Brouillon, programmation, publication immédiate | ✅ | |
 | Reprise des échecs canal par canal | ✅ | |
-| Posts récurrents | ⬜ | |
+| Posts récurrents | ✅ | Tous les 1, 2, 7, 14 ou 30 jours. |
 | Déplacer un post déjà publié (republier ou non) | ⬜ | |
 | Lien d'aperçu public et commentaires d'approbation | ⬜ | |
 | Statistiques par post | ⬜ | |
@@ -68,10 +68,9 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 
 ## Ordre proposé
 
-1. Fils et commentaires, tags, posts récurrents.
-2. Créneaux horaires, vue Jour, groupes clients.
-3. Aperçu public et approbation, API publique, webhooks.
-4. Comptes, équipes, rôles (avant toute mise en ligne).
-5. Analytics, plugs, RSS.
-6. IA (texte, images), agent et MCP.
-7. Réseaux restants (Threads, Pinterest, Reddit, etc.).
+1. Créneaux horaires, vue Jour, groupes clients.
+2. Aperçu public et approbation, API publique, webhooks.
+3. Comptes, équipes, rôles (avant toute mise en ligne).
+4. Analytics, plugs, RSS.
+5. IA (texte, images), agent et MCP.
+6. Réseaux restants (Threads, Pinterest, Reddit, etc.).

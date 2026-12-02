@@ -3,7 +3,7 @@
 import { LoaderCircle, Plus, Star, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deleteSet, deleteSignature, saveSet, saveSignature } from "@/lib/actions";
+import { deleteSet, deleteSignature, deleteTag, saveSet, saveSignature } from "@/lib/actions";
 import type { Result } from "@/lib/actions";
 import { useApp } from "./app-context";
 import { Button, ChannelAvatar, cn } from "./ui";
@@ -12,7 +12,7 @@ const INPUT =
   "h-10 rounded-full border border-line bg-bg px-4 text-sm outline-none transition placeholder:text-faint focus:border-faint";
 
 export function SettingsView() {
-  const { channels, signatures, sets, report } = useApp();
+  const { channels, signatures, sets, tags, report } = useApp();
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
@@ -137,6 +137,43 @@ export function SettingsView() {
             </Button>
           </div>
         </form>
+      </section>
+
+      {/* Tags */}
+      <section className="flex flex-col gap-3">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">Tags</h2>
+          <p className="text-sm text-sub">
+            Des étiquettes de couleur pour classer tes posts. Tu les crées directement dans l'éditeur ; ici, tu fais le
+            ménage.
+          </p>
+        </div>
+        {tags.length === 0 ? (
+          <p className="rounded-3xl border border-dashed border-line px-5 py-6 text-sm text-sub">Aucun tag pour l'instant.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {tags.map((t) => (
+              <span
+                key={t.id}
+                className="flex h-8 items-center gap-2 rounded-full pl-3 pr-1 text-sm font-medium"
+                style={{ background: `color-mix(in srgb, ${t.color} 22%, transparent)` }}
+              >
+                <span className="size-2 rounded-full" style={{ background: t.color }} />
+                {t.name}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-6"
+                  aria-label={`Supprimer le tag ${t.name}`}
+                  disabled={busy !== null}
+                  onClick={() => run(`tx-${t.id}`, () => deleteTag(t.id))}
+                >
+                  <Trash2 className="size-3" />
+                </Button>
+              </span>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Sets */}

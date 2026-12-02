@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, ListTree, Plus, Repeat } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -291,8 +291,9 @@ export function Calendar({ posts }: { posts: PostDTO[] }) {
 }
 
 function PostChip({ post, at, compact }: { post: PostDTO; at: Date; compact?: boolean }) {
-  const { channels, openComposer } = useApp();
+  const { channels, tags, openComposer } = useApp();
   const status = STATUS[post.status];
+  const postTags = tags.filter((t) => post.tags.includes(t.id));
   const movable = MOVABLE.includes(post.status);
   const targets = post.targets.map((t) => channels.find((c) => c.id === t.channelId)).filter((c) => !!c);
   const label = post.settings.title || post.content || (post.media.length ? "Média" : "Sans texte");
@@ -336,7 +337,11 @@ function PostChip({ post, at, compact }: { post: PostDTO; at: Date; compact?: bo
       )}
     >
       <span className="flex items-center justify-between gap-2">
-        <span className="font-mono text-xs font-medium tabular-nums">{fmtTime(at)}</span>
+        <span className="flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums">
+          {fmtTime(at)}
+          {post.repeatDays && <Repeat className="size-3 text-sub" aria-label="Post récurrent" />}
+          {post.thread.length > 0 && <ListTree className="size-3 text-sub" aria-label="Fil" />}
+        </span>
         <span className={cn("flex items-center gap-1 text-[11px] font-medium", status.text)}>
           <span className={cn("size-1.5 rounded-full", status.dot)} />
           {status.label}
@@ -346,6 +351,19 @@ function PostChip({ post, at, compact }: { post: PostDTO; at: Date; compact?: bo
         <MediaThumb media={post.media[0]} className="h-20 w-full rounded-xl bg-muted object-cover" />
       )}
       <span className="line-clamp-3 break-words text-[13px] leading-snug">{label}</span>
+      {postTags.length > 0 && (
+        <span className="flex flex-wrap gap-1">
+          {postTags.map((t) => (
+            <span
+              key={t.id}
+              className="rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none"
+              style={{ background: `color-mix(in srgb, ${t.color} 22%, transparent)` }}
+            >
+              {t.name}
+            </span>
+          ))}
+        </span>
+      )}
       {targets.length > 0 && (
         <span className="flex -space-x-1 pt-0.5">
           {targets.slice(0, 5).map((c) => (

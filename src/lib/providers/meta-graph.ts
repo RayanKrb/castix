@@ -97,7 +97,7 @@ export const facebook: Provider = {
         form,
         `https://graph-video.facebook.com/${V}`,
       );
-      return { url: `https://www.facebook.com/${c.pageId}/videos/${data.id}` };
+      return { url: `https://www.facebook.com/${c.pageId}/videos/${data.id}`, ref: String(data.id) };
     }
 
     // Les photos sont déposées sans être publiées, puis attachées au post.
@@ -109,7 +109,13 @@ export const facebook: Provider = {
       attached[`attached_media[${i}]`] = JSON.stringify({ media_fbid: photo.id });
     }
     const post = await graph("Facebook", `/${c.pageId}/feed`, { ...token, message: text, ...attached });
-    return { url: `https://www.facebook.com/${post.id}` };
+    return { url: `https://www.facebook.com/${post.id}`, ref: String(post.id) };
+  },
+
+  // Facebook n'a pas de fil : la suite est publiée en commentaires sous le post.
+  async reply(c, ref, text) {
+    await graph("Facebook", `/${ref}/comments`, { access_token: c.accessToken, message: text });
+    return ref;
   },
 };
 

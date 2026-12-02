@@ -4,7 +4,7 @@ import { db } from "./db";
 import { mediaPath, parseMedia } from "./media";
 import { getProvider } from "./providers";
 import { type Credentials, type Provider, ProviderError } from "./providers/types";
-import { parseSettings } from "./types";
+import { parseList, parseSettings } from "./types";
 
 /** Renouvelle le jeton OAuth s'il expire dans les deux minutes, et enregistre le nouveau. */
 async function freshCredentials(provider: Provider, channel: { id: string; credentials: string }) {
@@ -31,6 +31,7 @@ export async function publishPost(postId: string) {
 
   const origin = publicOrigin();
   const settings = parseSettings(post.settings);
+  const thread = parseList(post.thread);
   const media = parseMedia(post.media).map((m) => ({
     path: mediaPath(m.id),
     name: m.name,
@@ -44,10 +45,22 @@ export async function publishPost(postId: string) {
     try {
       const provider = getProvider(target.channel.provider);
       const credentials = await freshCredentials(provider, target.channel);
-      const { url } = await provider.publish(credentials, { text: target.content ?? post.content, media, ...settings });
+      const { url, ref } = await provider.publish(credentials, { text: target.content ?? post.content, media, ...settings });
+
+      // Le premier post est en ligne : la suite du fil ne doit pas le faire passer en échec.
+      let note: string | null = null;
+      if (thread.length > 0 && provider.reply && ref !== undefined) {
+        try {
+          let parent = ref;
+          for (const part of thread) parent = await provider.reply(credentials, parent, part);
+        } catch (e) {
+          if (!(e instanceof ProviderError)) console.error(`[castix] fil ${target.channel.provider}`, e);
+          note = `Post publié, mais la suite du fil a échoué : ${e instanceof ProviderError ? e.message : "erreur inattendue."}`;
+        }
+      }
       await db.postTarget.update({
         where: { id: target.id },
-        data: { status: "PUBLISHED", url: url ?? null, error: null, publishedAt: new Date() },
+        data: { status: "PUBLISHED", url: url ?? null, error: note, publishedAt: new Date() },
       });
     } catch (e) {
       if (!(e instanceof ProviderError)) console.error(`[castix] publication ${target.channel.provider}`, e);

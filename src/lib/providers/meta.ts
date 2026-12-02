@@ -20,6 +20,8 @@ export type ProviderMeta = {
   oauth?: { idLabel: string; secretLabel: string; app?: string; https?: boolean };
   media: { video: boolean; requires?: "video" | "media" };
   options?: ("title" | "visibility")[];
+  /** Ce que deviennent les parties suivantes d'un post : un vrai fil, ou des commentaires. */
+  thread?: "fil" | "commentaire";
   help: string;
   helpUrl?: string;
 };
@@ -74,6 +76,7 @@ export const PROVIDERS: ProviderMeta[] = [
     fields: [],
     oauth: { idLabel: "App ID", secretLabel: "App secret", app: "facebook" },
     media: { video: true },
+    thread: "commentaire",
     help: "Sur Meta for Developers : crée une application de type « Business », ajoute « Facebook Login » avec l'adresse de retour ci-dessous. Castix publie sur tes pages (droits pages_show_list, pages_manage_posts, pages_read_engagement).",
     helpUrl: "https://developers.facebook.com/apps",
   },
@@ -86,6 +89,7 @@ export const PROVIDERS: ProviderMeta[] = [
     fields: [],
     oauth: KEYS,
     media: { video: false },
+    thread: "fil",
     help: "Sur le portail développeur X : crée une application, active « OAuth 2.0 » en type « Web App » avec les droits lecture et écriture, et ajoute l'adresse de retour ci-dessous. Copie le Client ID et le Client Secret OAuth 2.0.",
     helpUrl: "https://developer.x.com/en/portal/dashboard",
   },
@@ -98,6 +102,7 @@ export const PROVIDERS: ProviderMeta[] = [
     fields: [],
     oauth: KEYS,
     media: { video: true },
+    thread: "commentaire",
     help: "Sur LinkedIn Developers : crée une application, ajoute les produits « Sign In with LinkedIn using OpenID Connect » et « Share on LinkedIn », puis l'adresse de retour ci-dessous dans l'onglet Auth.",
     helpUrl: "https://www.linkedin.com/developers/apps",
   },
@@ -112,6 +117,7 @@ export const PROVIDERS: ProviderMeta[] = [
       { key: "password", label: "Mot de passe d'application", placeholder: "xxxx-xxxx-xxxx-xxxx", secret: true },
     ],
     media: { video: false },
+    thread: "fil",
     help: "Crée un mot de passe d'application dans Paramètres → Confidentialité et sécurité → Mots de passe d'application. N'utilise pas ton mot de passe principal.",
     helpUrl: "https://bsky.app/settings/app-passwords",
   },
@@ -126,6 +132,7 @@ export const PROVIDERS: ProviderMeta[] = [
       { key: "token", label: "Jeton d'accès", placeholder: "Jeton de ton application", secret: true },
     ],
     media: { video: true },
+    thread: "fil",
     help: "Sur ton instance : Préférences → Développement → Nouvelle application, avec les droits read:accounts, write:statuses et write:media. Copie ensuite « Votre jeton d'accès ».",
   },
   {
@@ -138,6 +145,7 @@ export const PROVIDERS: ProviderMeta[] = [
       { key: "webhook", label: "URL du webhook", placeholder: "https://discord.com/api/webhooks/…", secret: true },
     ],
     media: { video: true },
+    thread: "fil",
     help: "Dans ton serveur : Paramètres du salon → Intégrations → Webhooks → Nouveau webhook → Copier l'URL.",
   },
   {
@@ -151,6 +159,7 @@ export const PROVIDERS: ProviderMeta[] = [
       { key: "chat", label: "Canal ou groupe", placeholder: "@moncanal ou -1001234567890" },
     ],
     media: { video: true },
+    thread: "fil",
     help: "Crée un bot avec @BotFather, copie son jeton, puis ajoute le bot comme administrateur de ton canal.",
   },
 ];

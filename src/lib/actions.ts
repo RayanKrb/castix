@@ -11,9 +11,10 @@ import { getProvider } from "./providers";
 import { countChars, providerMeta } from "./providers/meta";
 import { ProviderError } from "./providers/types";
 import { publishPost } from "./publish";
-import { type MediaDTO, type PostSettings, parseSettings } from "./types";
+import { spawnNext } from "./repeat";
+import { type MediaDTO, type PostSettings, REPEAT_OPTIONS, parseSettings } from "./types";
 
-export type Result = { ok: true; notice?: string; warn?: boolean } | { ok: false; error: string };
+export type Result = { ok: true; notice?: string; warn?: boolean; id?: string } | { ok: false; error: string };
 
 const fail = (error: string): Result => ({ ok: false, error });
 const refresh = () => revalidatePath("/", "layout");
@@ -63,6 +64,12 @@ export type SavePostInput = {
   settings?: PostSettings;
   /** Texte propre à certains canaux : { identifiant du canal : texte }. */
   overrides?: Record<string, string>;
+  /** Parties suivantes du fil. */
+  thread?: string[];
+  /** Identifiants de tags. */
+  tags?: string[];
+  /** Post récurrent : intervalle en jours. */
+  repeatDays?: number | null;
   scheduledAt: string | null;
   mode: "draft" | "schedule" | "now";
 };
@@ -87,6 +94,9 @@ export async function savePost(input: SavePostInput): Promise<Result> {
   const content = (input.content ?? "").trim();
   const media = (input.media ?? []).filter((m) => isSafeMediaId(m.id)).slice(0, MAX_MEDIA);
   const settings = parseSettings(JSON.stringify(input.settings ?? {}));
+  const thread = (input.thread ?? []).map((t) => (t ?? "").trim()).filter(Boolean).slice(0, 20);
+  const tags = [...new Set(input.tags ?? [])].filter((t) => typeof t === "string").slice(0, 10);
+  const repeatDays = REPEAT_OPTIONS.some((o) => o.days === input.repeatDays) ? input.repeatDays! : null;
   const hasVideo = media.some(isVideo);
   if (hasVideo && media.length > 1) return fail("Une vidéo ne peut pas être accompagnée d'autres médias.");
   const channelIds = [...new Set(input.channelIds ?? [])];
@@ -104,6 +114,10 @@ export async function savePost(input: SavePostInput): Promise<Result> {
       const meta = providerMeta(c.provider);
       const over = countChars(override(c.id) ?? content) - meta.maxLength;
       if (over > 0) return fail(`Trop long pour ${meta.name} : ${over} caractère${over > 1 ? "s" : ""} en trop.`);
+      if (meta.thread) {
+        const long = thread.findIndex((part) => countChars(part) > meta.maxLength);
+        if (long >= 0) return fail(`La partie ${long + 2} du fil est trop longue pour ${meta.name}.`);
+      }
       if (meta.media.requires === "video" && !hasVideo) return fail(`${meta.name} demande une vidéo.`);
       if (meta.media.requires === "media" && media.length === 0) return fail(`${meta.name} demande une image ou une vidéo.`);
       if (hasVideo && !meta.media.video) return fail(`La vidéo n'est pas encore prise en charge sur ${meta.name}.`);
@@ -122,7 +136,16 @@ export async function savePost(input: SavePostInput): Promise<Result> {
   if (input.mode === "now") scheduledAt = new Date();
 
   const status = input.mode === "draft" ? "DRAFT" : input.mode === "schedule" ? "SCHEDULED" : "PUBLISHING";
-  const data = { content, media: JSON.stringify(media), settings: JSON.stringify(settings), status, scheduledAt };
+  const data = {
+    content,
+    media: JSON.stringify(media),
+    settings: JSON.stringify(settings),
+    thread: JSON.stringify(thread),
+    tags: JSON.stringify(tags),
+    repeatDays,
+    status,
+    scheduledAt,
+  };
   const targets = channels.map((c) => ({ channelId: c.id, content: override(c.id) }));
 
   let id = input.id;
@@ -140,7 +163,10 @@ export async function savePost(input: SavePostInput): Promise<Result> {
     ok: true,
     notice: input.mode === "draft" ? "Brouillon enregistré." : "Post programmé.",
   };
-  if (input.mode === "now") result = summarize(await publishPost(id));
+  if (input.mode === "now") {
+    await spawnNext(id);
+    result = summarize(await publishPost(id));
+  }
   refresh();
   return result;
 }
@@ -232,4 +258,25 @@ export async function deleteSet(id: string): Promise<Result> {
   await db.channelSet.deleteMany({ where: { id } });
   refresh();
   return { ok: true, notice: "Set supprimé." };
+}
+
+// ───────── Tags ─────────
+
+const TAG_COLORS = ["#5b8cff", "#1fc48c", "#f0b429", "#ff5c9a", "#8b7cff", "#22d3ee", "#ff6b70", "#c8f53c"];
+
+export async function createTag(rawName: string): Promise<Result> {
+  const name = (rawName ?? "").trim().slice(0, 24);
+  if (!name) return fail("Donne un nom au tag.");
+  const existing = await db.tag.findUnique({ where: { name } });
+  if (existing) return { ok: true, id: existing.id };
+  const color = TAG_COLORS[(await db.tag.count()) % TAG_COLORS.length];
+  const tag = await db.tag.create({ data: { name, color } });
+  refresh();
+  return { ok: true, id: tag.id };
+}
+
+export async function deleteTag(id: string): Promise<Result> {
+  await db.tag.deleteMany({ where: { id } });
+  refresh();
+  return { ok: true, notice: "Tag supprimé." };
 }

@@ -103,6 +103,28 @@ export const bluesky: Provider = {
     const data = await readJson(res);
     if (!res.ok) throw new ProviderError(`Bluesky : ${data.message ?? res.status}`);
     const rkey = String(data.uri).split("/").pop();
-    return { url: `https://bsky.app/profile/${s.handle}/post/${rkey}` };
+    const self = { uri: data.uri, cid: data.cid };
+    return { url: `https://bsky.app/profile/${s.handle}/post/${rkey}`, ref: JSON.stringify({ root: self, parent: self }) };
+  },
+
+  async reply(c, ref, text) {
+    const s = await session(c);
+    const thread = JSON.parse(ref) as { root: unknown; parent: unknown };
+    const record: Record<string, unknown> = {
+      $type: "app.bsky.feed.post",
+      text,
+      createdAt: new Date().toISOString(),
+      reply: thread,
+    };
+    const f = facets(text);
+    if (f.length) record.facets = f;
+    const res = await http(`${PDS}/xrpc/com.atproto.repo.createRecord`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${s.accessJwt}`, "content-type": "application/json" },
+      body: JSON.stringify({ repo: s.did, collection: "app.bsky.feed.post", record }),
+    });
+    const data = await readJson(res);
+    if (!res.ok) throw new ProviderError(`Bluesky : ${data.message ?? res.status}`);
+    return JSON.stringify({ root: thread.root, parent: { uri: data.uri, cid: data.cid } });
   },
 };

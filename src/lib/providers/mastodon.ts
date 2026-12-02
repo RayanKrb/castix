@@ -61,6 +61,17 @@ export const mastodon: Provider = {
     });
     const data = await readJson(res);
     if (!res.ok) throw new ProviderError(`Mastodon : ${data.error ?? res.status}`);
-    return { url: data.url };
+    return { url: data.url, ref: data.id };
+  },
+
+  async reply(c, ref, text) {
+    const res = await http(`${c.instance}/api/v1/statuses`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${c.token}`, "content-type": "application/json" },
+      body: JSON.stringify({ status: text, in_reply_to_id: ref }),
+    });
+    const data = await readJson(res);
+    if (!res.ok) throw new ProviderError(`Mastodon : ${data.error ?? res.status}`);
+    return data.id;
   },
 };

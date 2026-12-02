@@ -38,7 +38,10 @@ export interface Provider {
   connect?(input: Credentials): Promise<ConnectResult>;
   /** Connexion par autorisation OAuth. */
   oauth?: OAuthSpec;
-  publish(credentials: Credentials, input: PublishInput): Promise<{ url?: string }>;
+  /** `ref` identifie le post créé, pour pouvoir lui répondre (voir `reply`). */
+  publish(credentials: Credentials, input: PublishInput): Promise<{ url?: string; ref?: string }>;
+  /** Publie la partie suivante d'un fil (réponse ou commentaire) ; renvoie la référence à laquelle répondre ensuite. */
+  reply?(credentials: Credentials, ref: string, text: string): Promise<string>;
 }
 
 /** Erreur dont le message peut être montré tel quel à l'utilisateur. */

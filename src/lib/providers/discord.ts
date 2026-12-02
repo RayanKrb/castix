@@ -32,6 +32,19 @@ export const discord: Provider = {
     if (!res.ok) throw new ProviderError(`Discord : ${data.message ?? res.status}`);
     return {
       url: c.guild ? `https://discord.com/channels/${c.guild}/${data.channel_id}/${data.id}` : undefined,
+      ref: String(data.id),
     };
+  },
+
+  // Un webhook ne peut pas « répondre » : la suite part comme message suivant dans le salon.
+  async reply(c, _ref, text) {
+    const res = await http(`${c.webhook}?wait=true`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }),
+    });
+    const data = await readJson(res);
+    if (!res.ok) throw new ProviderError(`Discord : ${data.message ?? res.status}`);
+    return String(data.id);
   },
 };

@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { publishPost } from "./publish";
+import { spawnNext } from "./repeat";
 
 const TICK_MS = 20_000;
 const g = globalThis as unknown as { __castixScheduler?: boolean; __castixTicking?: boolean };
@@ -21,7 +22,10 @@ export async function tick() {
         where: { id, status: "SCHEDULED" },
         data: { status: "PUBLISHING" },
       });
-      if (claimed.count === 1) await publishPost(id);
+      if (claimed.count === 1) {
+        await spawnNext(id);
+        await publishPost(id);
+      }
     }
   } catch (e) {
     console.error("[castix] scheduler", e);

@@ -37,8 +37,33 @@ export type PostDTO = {
   publishedAt: string | null;
   media: MediaDTO[];
   settings: PostSettings;
+  /** Parties suivantes du fil (réponses ou commentaires selon le réseau). */
+  thread: string[];
+  /** Identifiants de tags. */
+  tags: string[];
+  /** Post récurrent : intervalle en jours, sinon null. */
+  repeatDays: number | null;
   targets: TargetDTO[];
 };
+
+export type TagDTO = { id: string; name: string; color: string };
+
+export const REPEAT_OPTIONS: { days: number; label: string }[] = [
+  { days: 1, label: "Tous les jours" },
+  { days: 2, label: "Tous les 2 jours" },
+  { days: 7, label: "Chaque semaine" },
+  { days: 14, label: "Toutes les 2 semaines" },
+  { days: 30, label: "Tous les 30 jours" },
+];
+
+export function parseList(json: string): string[] {
+  try {
+    const list = JSON.parse(json);
+    return Array.isArray(list) ? list.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 export function parseSettings(json: string): PostSettings {
   try {

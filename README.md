@@ -17,6 +17,8 @@ npm run dev               # http://localhost:4100
 - **Canaux par identifiants** : Bluesky, Mastodon, Discord (webhook), Telegram (bot).
 - **Éditeur** : multi-canaux, compteur de caractères par réseau, aperçu, 4 images ou 1 vidéo, titre et visibilité pour YouTube et TikTok.
 - **Texte par canal** : un texte global, ou une version propre à un réseau.
+- **Fils** : un post en plusieurs parties (réponses ou commentaires selon le réseau).
+- **Tags et posts récurrents** : étiquettes de couleur, et répétition automatique d'un post.
 - **Médiathèque** : tes images et vidéos réutilisables, accessibles depuis l'éditeur.
 - **Signatures et sets** : blocs de fin de post et sélections de canaux enregistrées (Réglages).
 - **Calendrier** : vues semaine et mois, glisser-déposer pour déplacer un post.

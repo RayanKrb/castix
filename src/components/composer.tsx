@@ -7,6 +7,8 @@ import {
   ExternalLink,
   ImagePlus,
   Images,
+  ListPlus,
+  Repeat,
   LoaderCircle,
   PenLine,
   RotateCw,
@@ -20,9 +22,9 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { deletePost, fetchMedia, retryPost, savePost } from "@/lib/actions";
+import { createTag, deletePost, fetchMedia, retryPost, savePost } from "@/lib/actions";
 import { countChars, providerMeta } from "@/lib/providers/meta";
-import type { ChannelDTO, MediaDTO, PostSettings, Visibility } from "@/lib/types";
+import { type ChannelDTO, type MediaDTO, type PostSettings, REPEAT_OPTIONS, type Visibility } from "@/lib/types";
 import type { ComposerInit } from "./app-context";
 import { useApp } from "./app-context";
 import { Button, ChannelAvatar, CloseButton, MediaThumb, Modal, ProviderDot, StatusBadge, cn } from "./ui";
@@ -49,7 +51,7 @@ function nextHour() {
 }
 
 export function Composer({ init, onClose }: { init: ComposerInit; onClose: () => void }) {
-  const { channels, signatures, sets, report, toast, openComposer } = useApp();
+  const { channels, signatures, sets, tags, report, toast, openComposer } = useApp();
   const router = useRouter();
   const post = init.post;
   const locked = !!post && ["PUBLISHED", "PARTIAL", "PUBLISHING"].includes(post.status);
@@ -66,6 +68,10 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
   );
   const [media, setMedia] = useState<MediaDTO[]>(post?.media ?? init.seed?.media ?? []);
   const [settings, setSettings] = useState<PostSettings>(post?.settings ?? init.seed?.settings ?? {});
+  const [thread, setThread] = useState<string[]>(post?.thread ?? []);
+  const [tagIds, setTagIds] = useState<string[]>(post?.tags ?? []);
+  const [repeatDays, setRepeatDays] = useState<number | null>(post?.repeatDays ?? null);
+  const [newTag, setNewTag] = useState("");
   const [selected, setSelected] = useState<string[]>(() => {
     const known = new Set(channels.map((c) => c.id));
     const from = post?.targets.map((t) => t.channelId) ?? init.seed?.channelIds;
@@ -124,6 +130,21 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
     )
     .filter((m) => m !== null);
   const previewChannel = tabChannel ?? chosen[0];
+  // Suite du fil : vrai fil, commentaires, ou rien selon le réseau.
+  const threadable = metas.filter((m) => m.thread);
+  const unthreadable = metas.filter((m) => !m.thread).map((m) => m.name);
+  const partLabel = threadable.length > 0 && threadable.every((m) => m.thread === "commentaire") ? "commentaire" : "suite";
+  const partLimit = threadable.length ? Math.min(...threadable.map((m) => m.maxLength)) : null;
+
+  async function addTag() {
+    const name = newTag.trim();
+    if (!name) return;
+    const result = await createTag(name);
+    if (!result.ok) return toast(result.error, true);
+    setNewTag("");
+    if (result.id) setTagIds((ids) => (ids.includes(result.id!) ? ids : [...ids, result.id!]));
+    startTransition(() => router.refresh());
+  }
 
   useEffect(() => {
     if (side === "library" && library === null) void fetchMedia().then(setLibrary);
@@ -200,6 +221,9 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
       media,
       settings,
       overrides: Object.fromEntries(Object.entries(overrides).filter(([id]) => selected.includes(id))),
+      thread,
+      tags: tagIds,
+      repeatDays,
       scheduledAt: when ? new Date(when).toISOString() : null,
       mode,
     });
@@ -458,6 +482,122 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
             </div>
           </div>
 
+          {/* Suite du fil */}
+          {thread.map((part, i) => {
+            const over = partLimit !== null ? countChars(part) - partLimit : 0;
+            return (
+              <div key={i} className="flex gap-2.5 pl-3">
+                <div className="flex w-4 flex-col items-center">
+                  <span className="w-px flex-1 bg-line" />
+                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-muted font-mono text-[11px] text-sub">
+                    {i + 2}
+                  </span>
+                  <span className="w-px flex-1 bg-line" />
+                </div>
+                <div className={cn("flex flex-1 items-start rounded-2xl border bg-bg", over > 0 ? "border-bad" : "border-line")}>
+                  <textarea
+                    readOnly={locked}
+                    value={part}
+                    onChange={(e) => setThread((t) => t.map((x, j) => (j === i ? e.target.value : x)))}
+                    placeholder={partLabel === "commentaire" ? "Commentaire sous le post…" : "Suite du fil…"}
+                    rows={2}
+                    aria-label={`Partie ${i + 2} du fil`}
+                    className="min-h-[60px] flex-1 resize-none bg-transparent px-4 py-3 text-sm leading-relaxed outline-none placeholder:text-faint"
+                  />
+                  <div className="flex flex-col items-end gap-1 p-1.5">
+                    {!locked && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-7"
+                        aria-label={`Retirer la partie ${i + 2}`}
+                        onClick={() => setThread((t) => t.filter((_, j) => j !== i))}
+                      >
+                        <X className="size-3.5" />
+                      </Button>
+                    )}
+                    {over > 0 && <span className="px-1 font-mono text-xs font-semibold text-bad">−{over}</span>}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {thread.length > 0 && unthreadable.length > 0 && (
+            <p className="pl-3 text-[13px] text-sub">
+              La suite ne sera pas publiée sur {unthreadable.join(", ")} : seul le premier post y partira.
+            </p>
+          )}
+
+          {!locked && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setThread((t) => [...t, ""])}>
+                <ListPlus className="size-4" />
+                {partLabel === "commentaire" ? "Ajouter un commentaire" : "Ajouter une suite"}
+              </Button>
+              <label className="flex h-8 items-center gap-1.5 rounded-full pl-3 pr-1 text-[13px] font-medium text-sub hover:bg-muted">
+                <Repeat className="size-4" />
+                <span className="sr-only">Répétition</span>
+                <select
+                  value={repeatDays ?? 0}
+                  onChange={(e) => setRepeatDays(Number(e.target.value) || null)}
+                  className={cn("bg-transparent outline-none", repeatDays ? "text-accent" : "text-sub")}
+                >
+                  <option value={0}>Ne pas répéter</option>
+                  {REPEAT_OPTIONS.map((o) => (
+                    <option key={o.days} value={o.days}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+
+          {/* Tags */}
+          {(!locked || tagIds.length > 0) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {tags
+                .filter((t) => !locked || tagIds.includes(t.id))
+                .map((t) => {
+                  const on = tagIds.includes(t.id);
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      disabled={locked}
+                      aria-pressed={on}
+                      onClick={() => setTagIds((ids) => (on ? ids.filter((x) => x !== t.id) : [...ids, t.id]))}
+                      className={cn(
+                        "flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition",
+                        on ? "border-transparent text-fg" : "border-line text-sub hover:text-fg",
+                      )}
+                      style={on ? { background: `color-mix(in srgb, ${t.color} 22%, transparent)` } : undefined}
+                    >
+                      <span className="size-2 rounded-full" style={{ background: t.color }} />
+                      {t.name}
+                    </button>
+                  );
+                })}
+              {!locked && (
+                <input
+                  value={newTag}
+                  maxLength={24}
+                  onChange={(e) => setNewTag(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void addTag();
+                    }
+                  }}
+                  onBlur={() => void addTag()}
+                  placeholder="+ Tag"
+                  aria-label="Nouveau tag"
+                  className="h-7 w-24 rounded-full border border-dashed border-line bg-transparent px-2.5 text-xs outline-none placeholder:text-faint focus:border-faint"
+                />
+              )}
+            </div>
+          )}
+
           {(wantsTitle || wantsVisibility) && (
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
               {wantsTitle && (
@@ -593,6 +733,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
                 content={previewChannel ? effective(previewChannel) : content}
                 media={media}
                 title={settings.title}
+                thread={previewChannel && providerMeta(previewChannel.provider).thread ? thread : []}
               />
             </>
           )}
@@ -713,11 +854,13 @@ function PostPreview({
   content,
   media,
   title: rawTitle,
+  thread = [],
 }: {
   channel?: ChannelDTO;
   content: string;
   media: MediaDTO[];
   title?: string;
+  thread?: string[];
 }) {
   if (!channel) {
     return (
@@ -763,6 +906,13 @@ function PostPreview({
           ))}
         </div>
       )}
+      {thread
+        .filter((part) => part.trim())
+        .map((part, i) => (
+          <p key={i} className="mt-3 whitespace-pre-wrap break-words border-l-2 border-line pl-3 text-sm leading-relaxed text-sub">
+            {part.trim()}
+          </p>
+        ))}
       <p className="pt-3 text-xs text-faint">
         Aperçu indicatif · {meta.name} · {meta.maxLength} caractères max
       </p>

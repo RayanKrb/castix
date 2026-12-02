@@ -23,6 +23,9 @@ model Post {
   content     String
   media       String       @default("[]") // JSON : [{ id, name, mime, size }]
   settings    String       @default("{}") // JSON : { title?, visibility? }
+  thread      String       @default("[]") // JSON : textes des parties suivantes du fil
+  tags        String       @default("[]") // JSON : identifiants de tags
+  repeatDays  Int? // post récurrent : intervalle en jours
   status      String       @default("DRAFT") // DRAFT | SCHEDULED | PUBLISHING | PUBLISHED | PARTIAL | FAILED
   scheduledAt DateTime?
   publishedAt DateTime?
@@ -79,4 +82,11 @@ model ChannelSet {
   name       String
   channelIds String // JSON : identifiants de canaux
   createdAt  DateTime @default(now())
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  color     String
+  createdAt DateTime @default(now())
 }

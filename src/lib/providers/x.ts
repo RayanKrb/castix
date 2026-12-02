@@ -85,6 +85,17 @@ export const x: Provider = {
     });
     const data = await readJson(res);
     if (!res.ok || !data.data?.id) fail(data, res.status);
-    return { url: `https://x.com/${c.username}/status/${data.data.id}` };
+    return { url: `https://x.com/${c.username}/status/${data.data.id}`, ref: data.data.id };
+  },
+
+  async reply(c, ref, text) {
+    const res = await http(`${API}/tweets`, {
+      method: "POST",
+      headers: { ...bearer(c.accessToken), "content-type": "application/json" },
+      body: JSON.stringify({ text, reply: { in_reply_to_tweet_id: ref } }),
+    });
+    const data = await readJson(res);
+    if (!res.ok || !data.data?.id) fail(data, res.status);
+    return data.data.id;
   },
 };

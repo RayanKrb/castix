@@ -1,10 +1,10 @@
 "use client";
 
-import { ExternalLink, LoaderCircle, PenLine, RotateCw, Trash2 } from "lucide-react";
+import { ExternalLink, LoaderCircle, PenLine, Repeat, RotateCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deletePost, retryPost } from "@/lib/actions";
-import type { PostDTO, PostStatus } from "@/lib/types";
+import { type PostDTO, type PostStatus, REPEAT_OPTIONS } from "@/lib/types";
 import { useApp } from "./app-context";
 import { Button, ChannelAvatar, LocalTime, MediaThumb, StatusBadge, cn } from "./ui";
 
@@ -17,15 +17,18 @@ const FILTERS: { id: string; label: string; match: PostStatus[] }[] = [
 ];
 
 export function PostsView({ posts }: { posts: PostDTO[] }) {
-  const { channels, openComposer, report } = useApp();
+  const { channels, tags, openComposer, report } = useApp();
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [filter, setFilter] = useState("all");
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const count = (match: PostStatus[]) => (match.length ? posts.filter((p) => match.includes(p.status)).length : posts.length);
   const active = FILTERS.find((f) => f.id === filter)!;
-  const shown = active.match.length ? posts.filter((p) => active.match.includes(p.status)) : posts;
+  const shown = posts.filter(
+    (p) => (!active.match.length || active.match.includes(p.status)) && (!tagFilter || p.tags.includes(tagFilter)),
+  );
 
   async function run(key: string, action: () => ReturnType<typeof deletePost>) {
     setBusy(key);
@@ -65,6 +68,30 @@ export function PostsView({ posts }: { posts: PostDTO[] }) {
         ))}
       </div>
 
+      {tags.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {tags.map((t) => {
+            const on = tagFilter === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setTagFilter(on ? null : t.id)}
+                className={cn(
+                  "flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition",
+                  on ? "border-transparent text-fg" : "border-line text-sub hover:text-fg",
+                )}
+                style={on ? { background: `color-mix(in srgb, ${t.color} 22%, transparent)` } : undefined}
+              >
+                <span className="size-2 rounded-full" style={{ background: t.color }} />
+                {t.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {shown.length === 0 ? (
         <div className="grid place-items-center gap-3 rounded-3xl border border-dashed border-line px-6 py-20 text-center">
           <p className="text-lg font-semibold">{posts.length === 0 ? "Rien pour l'instant" : "Aucun post dans cette vue"}</p>
@@ -91,6 +118,28 @@ export function PostsView({ posts }: { posts: PostDTO[] }) {
                 <div className="flex flex-wrap items-center gap-2.5">
                   <StatusBadge status={post.status} />
                   {when && <LocalTime iso={when} className="text-[13px] capitalize text-sub" />}
+                  {post.repeatDays && (
+                    <span className="flex items-center gap-1 text-xs text-sub">
+                      <Repeat className="size-3" />
+                      {REPEAT_OPTIONS.find((o) => o.days === post.repeatDays)?.label}
+                    </span>
+                  )}
+                  {post.thread.length > 0 && (
+                    <span className="text-xs text-sub">
+                      Fil de {post.thread.length + 1} parties
+                    </span>
+                  )}
+                  {tags
+                    .filter((t) => post.tags.includes(t.id))
+                    .map((t) => (
+                      <span
+                        key={t.id}
+                        className="rounded-full px-2 py-0.5 text-xs font-medium"
+                        style={{ background: `color-mix(in srgb, ${t.color} 22%, transparent)` }}
+                      >
+                        {t.name}
+                      </span>
+                    ))}
                   <div className="ml-auto flex items-center gap-0.5">
                     {(post.status === "FAILED" || post.status === "PARTIAL") && (
                       <Button

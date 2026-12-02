@@ -72,6 +72,16 @@ export const telegram: Provider = {
     }
     return {
       url: first?.chat.username ? `https://t.me/${first.chat.username}/${first.message_id}` : undefined,
+      ref: first ? String(first.message_id) : undefined,
     };
+  },
+
+  async reply(c, ref, text) {
+    const sent: Sent = await call(c.token, "sendMessage", {
+      chat_id: c.chat,
+      text,
+      reply_parameters: { message_id: Number(ref) },
+    });
+    return String(sent.message_id);
   },
 };

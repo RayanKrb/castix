@@ -112,6 +112,20 @@ export const linkedin: Provider = {
     const data = await readJson(res);
     if (!res.ok) throw new ProviderError(`LinkedIn : ${data.message ?? res.status}`);
     const urn = res.headers.get("x-restli-id") ?? data.id;
-    return { url: urn ? `https://www.linkedin.com/feed/update/${urn}` : undefined };
+    return { url: urn ? `https://www.linkedin.com/feed/update/${urn}` : undefined, ref: urn ?? undefined };
+  },
+
+  // LinkedIn n'a pas de fil : la suite est publiée en commentaires sous le post.
+  async reply(c, ref, text) {
+    const res = await http(`${API}/socialActions/${encodeURIComponent(ref)}/comments`, {
+      method: "POST",
+      headers: headers(c),
+      body: JSON.stringify({ actor: c.author, message: { text } }),
+    });
+    if (!res.ok) {
+      const data = await readJson(res);
+      throw new ProviderError(`LinkedIn : ${data.message ?? res.status}`);
+    }
+    return ref;
   },
 };

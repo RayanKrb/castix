@@ -7,7 +7,9 @@ import {
   type PostStatus,
   type SetDTO,
   type SignatureDTO,
+  type TagDTO,
   type TargetDTO,
+  parseList,
   parseSettings,
 } from "./types";
 
@@ -30,6 +32,9 @@ export async function listPosts(): Promise<PostDTO[]> {
     publishedAt: p.publishedAt?.toISOString() ?? null,
     media: parseMedia(p.media),
     settings: parseSettings(p.settings),
+    thread: parseList(p.thread),
+    tags: parseList(p.tags),
+    repeatDays: p.repeatDays,
     targets: p.targets.map((t) => ({
       id: t.id,
       channelId: t.channelId,
@@ -61,4 +66,9 @@ export async function listSets(): Promise<SetDTO[]> {
     } catch {}
     return { id: r.id, name: r.name, channelIds };
   });
+}
+
+export async function listTags(): Promise<TagDTO[]> {
+  const rows = await db.tag.findMany({ orderBy: { createdAt: "asc" } });
+  return rows.map(({ id, name, color }) => ({ id, name, color }));
 }
