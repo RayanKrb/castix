@@ -8,7 +8,7 @@ import { PROVIDERS, type ProviderMeta, UPCOMING, providerMeta } from "@/lib/prov
 import type { ChannelDTO } from "@/lib/types";
 import { useApp } from "./app-context";
 import { ManageChannelDialog } from "./manage-channel";
-import { Button, ChannelAvatar, CloseButton, Modal, ProviderDot, ProviderLogo, cn } from "./ui";
+import { Button, ChannelAvatar, CloseButton, LogoLoader, Modal, ProviderDot, ProviderLogo, cn } from "./ui";
 
 const INPUT =
   "h-11 rounded-full border border-line bg-bg px-4 font-normal outline-none transition placeholder:text-faint focus:border-faint";
@@ -20,11 +20,12 @@ export function ChannelsView({
   configured: string[];
   flash: { connected?: string; error?: string };
 }) {
-  const { channels, customers, report, toast } = useApp();
+  const { channels, customers, me, report, toast } = useApp();
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [connecting, setConnecting] = useState<ProviderMeta | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [redirecting, setRedirecting] = useState<string | null>(null);
   const [managing, setManaging] = useState<ChannelDTO | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -37,6 +38,30 @@ export function ChannelsView({
     else if (flash.connected) toast(flash.connected);
     router.replace("/channels");
   }, [flash, toast, router]);
+
+  const admin = me.role === "OWNER" || me.role === "ADMIN";
+
+  // Retour arrière depuis la page du réseau : le navigateur ressort la page telle quelle, écran d'attente compris.
+  useEffect(() => {
+    const reset = () => setRedirecting(null);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+
+  /**
+   * Réseau OAuth déjà activé sur la plateforme : un clic envoie directement chez le réseau, comme un
+   * utilisateur s'y attend. Les clés d'application ne se règlent qu'une fois, par un administrateur.
+   */
+  function connect(p: ProviderMeta) {
+    if (!p.oauth) return setConnecting(p);
+    if (configured.includes(p.id)) {
+      setRedirecting(p.name);
+      window.location.href = `/api/oauth/${p.id}/start`;
+      return;
+    }
+    if (admin) return setConnecting(p);
+    toast(`${p.name} n'est pas encore activé sur cet espace. Demande à un administrateur de le configurer.`, true);
+  }
 
   async function disconnect(id: string) {
     setBusy(id);
@@ -115,7 +140,7 @@ export function ChannelsView({
             <button
               key={p.id}
               type="button"
-              onClick={() => setConnecting(p)}
+              onClick={() => connect(p)}
               className="group flex flex-col items-start gap-6 rounded-3xl border border-line bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:shadow-card"
             >
               <span className="flex w-full items-center justify-between">
@@ -125,7 +150,12 @@ export function ChannelsView({
                 </span>
               </span>
               <span>
-                <span className="block font-semibold">{p.name}</span>
+                <span className="flex items-center gap-2 font-semibold">
+                  {p.name}
+                  {p.oauth && !configured.includes(p.id) && admin && (
+                    <span className="whitespace-nowrap rounded-full bg-warn-soft px-2 py-0.5 text-[11px] font-medium text-warn">À activer</span>
+                  )}
+                </span>
                 <span className="block text-[13px] text-sub">
                   {p.media.requires === "video" ? "Vidéo" : p.media.video ? "Texte, images, vidéo" : "Texte et images"}
                 </span>
@@ -150,6 +180,12 @@ export function ChannelsView({
         </div>
       </section>
 
+      {redirecting && (
+        <div className="animate-fade fixed inset-0 z-50 grid place-items-center bg-bg/85 backdrop-blur-md">
+          <LogoLoader size={88} label={`Ouverture de ${redirecting}…`} />
+        </div>
+      )}
+
       {managing && <ManageChannelDialog channel={managing} onClose={() => setManaging(null)} />}
 
       {connecting &&
@@ -171,7 +207,9 @@ function DialogHeader({ provider, onClose }: { provider: ProviderMeta; onClose: 
     <div className="flex items-start justify-between">
       <div className="flex items-center gap-3">
         <ProviderDot provider={provider.id} size={40} />
-        <h2 className="text-lg font-semibold tracking-tight">Connecter {provider.name}</h2>
+        <h2 className="text-lg font-semibold tracking-tight">
+          {provider.oauth ? "Activer" : "Connecter"} {provider.name}
+        </h2>
       </div>
       <CloseButton onClick={onClose} />
     </div>
@@ -266,6 +304,10 @@ function OAuthDialog({ provider, configured, onClose }: { provider: ProviderMeta
           </>
         ) : (
           <form onSubmit={save} className="flex flex-col gap-4">
+            <p className="text-[13px] leading-relaxed text-sub">
+              Réglage à faire une seule fois pour tout l'espace. Ensuite, toi et ton équipe connecterez vos comptes{" "}
+              {provider.name} d'un simple clic, sans jamais revoir cet écran.
+            </p>
             <Help provider={provider} />
 
             <div className="flex flex-col gap-1.5 text-sm font-medium">
