@@ -6,12 +6,19 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { deletePost, retryPost, savePost } from "@/lib/actions";
 import { countChars, providerMeta } from "@/lib/providers/meta";
-import type { ChannelDTO, MediaDTO } from "@/lib/types";
+import type { ChannelDTO, MediaDTO, PostSettings, Visibility } from "@/lib/types";
 import type { ComposerInit } from "./app-context";
 import { useApp } from "./app-context";
-import { Button, ChannelAvatar, CloseButton, Modal, ProviderDot, StatusBadge, cn } from "./ui";
+import { Button, ChannelAvatar, CloseButton, MediaThumb, Modal, ProviderDot, StatusBadge, cn } from "./ui";
 
 const MAX_MEDIA = 4;
+const ACCEPT = "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime,video/webm";
+const isVideo = (m: { mime?: string; type?: string }) => (m.mime ?? m.type ?? "").startsWith("video/");
+const VISIBILITY: { id: Visibility; label: string }[] = [
+  { id: "public", label: "Publique" },
+  { id: "unlisted", label: "Non répertoriée" },
+  { id: "private", label: "Privée" },
+];
 
 /** Date → valeur d'un <input type="datetime-local"> en heure locale. */
 function toLocalInput(d: Date) {
@@ -33,6 +40,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
 
   const [content, setContent] = useState(post?.content ?? init.seed?.content ?? "");
   const [media, setMedia] = useState<MediaDTO[]>(post?.media ?? init.seed?.media ?? []);
+  const [settings, setSettings] = useState<PostSettings>(post?.settings ?? init.seed?.settings ?? {});
   const [selected, setSelected] = useState<string[]>(() => {
     const known = new Set(channels.map((c) => c.id));
     const from = post?.targets.map((t) => t.channelId) ?? init.seed?.channelIds;
@@ -57,24 +65,49 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
     return [...seen.values()].sort((a, b) => a.maxLength - b.maxLength);
   }, [chosen]);
   const tooLong = limits.some((l) => length > l.maxLength);
+  const wantsTitle = limits.some((l) => l.options?.includes("title"));
+  const wantsVisibility = limits.some((l) => l.options?.includes("visibility"));
+  const hasVideo = media.some(isVideo);
+  // Ce que les canaux choisis exigent et que le post n'a pas encore.
+  const missing = limits
+    .map((l) =>
+      l.media.requires === "video" && !hasVideo
+        ? `${l.name} demande une vidéo.`
+        : l.media.requires === "media" && media.length === 0
+          ? `${l.name} demande une image ou une vidéo.`
+          : hasVideo && !l.media.video
+            ? `La vidéo n'est pas encore prise en charge sur ${l.name}.`
+            : null,
+    )
+    .filter((m) => m !== null);
   const previewChannel = chosen.find((c) => c.id === preview) ?? chosen[0];
 
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   async function addFiles(files: File[]) {
-    const room = MAX_MEDIA - media.length;
-    if (files.length > room) toast(`${MAX_MEDIA} images maximum par post.`, true);
-    for (const file of files.slice(0, Math.max(0, room))) {
+    let current = media;
+    for (const file of files) {
+      if (current.some(isVideo) || (isVideo(file) && current.length > 0)) {
+        toast("Une vidéo doit être le seul média du post.", true);
+        break;
+      }
+      if (current.length >= MAX_MEDIA) {
+        toast(`${MAX_MEDIA} images maximum par post.`, true);
+        break;
+      }
       setUploading((n) => n + 1);
       try {
         const body = new FormData();
         body.append("file", file);
         const res = await fetch("/api/upload", { method: "POST", body });
         const data = await res.json();
-        if (!res.ok) toast(data.error ?? "L'envoi de l'image a échoué.", true);
-        else setMedia((m) => (m.length < MAX_MEDIA ? [...m, data] : m));
+        if (!res.ok) toast(data.error ?? "L'envoi du fichier a échoué.", true);
+        else {
+          current = [...current, data];
+          setMedia(current);
+        }
       } catch {
-        toast("L'envoi de l'image a échoué.", true);
+        toast("L'envoi du fichier a échoué.", true);
       } finally {
         setUploading((n) => n - 1);
       }
@@ -94,6 +127,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
       content,
       channelIds: selected,
       media,
+      settings,
       scheduledAt: when ? new Date(when).toISOString() : null,
       mode,
     });
@@ -111,7 +145,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
   }
 
   function duplicate() {
-    openComposer({ seed: { content, media, channelIds: selected } });
+    openComposer({ seed: { content, media, settings, channelIds: selected } });
   }
 
   const working = busy !== null || uploading > 0;
@@ -176,7 +210,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
             onDrop={(e) => {
               if (locked) return;
               e.preventDefault();
-              void addFiles([...e.dataTransfer.files].filter((f) => f.type.startsWith("image/")));
+              void addFiles([...e.dataTransfer.files].filter((f) => /^(image|video)\//.test(f.type)));
             }}
           >
             <textarea
@@ -199,8 +233,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
               <div className="flex flex-wrap gap-2 px-4 pb-2">
                 {media.map((m) => (
                   <div key={m.id} className="group relative size-20 overflow-hidden rounded-2xl border border-line">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/api/media/${m.id}`} alt={m.name} className="size-full object-cover" />
+                    <MediaThumb media={m} className="size-full object-cover" />
                     {!locked && (
                       <button
                         type="button"
@@ -227,7 +260,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
                   <input
                     ref={fileInput}
                     type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    accept={ACCEPT}
                     multiple
                     hidden
                     onChange={(e) => {
@@ -238,11 +271,11 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
                   <Button
                     variant="ghost"
                     size="sm"
-                    disabled={media.length >= MAX_MEDIA}
+                    disabled={media.length >= MAX_MEDIA || hasVideo}
                     onClick={() => fileInput.current?.click()}
                   >
                     <ImagePlus className="size-4" />
-                    Image
+                    Image ou vidéo
                   </Button>
                 </>
               )}
@@ -270,6 +303,49 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
               </div>
             </div>
           </div>
+
+          {(wantsTitle || wantsVisibility) && (
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+              {wantsTitle && (
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-sub">
+                  Titre de la vidéo
+                  <input
+                    readOnly={locked}
+                    maxLength={100}
+                    value={settings.title ?? ""}
+                    onChange={(e) => setSettings((s) => ({ ...s, title: e.target.value }))}
+                    placeholder="Le titre affiché sur YouTube"
+                    className="h-10 rounded-full border border-line bg-bg px-4 text-sm font-normal text-fg outline-none placeholder:text-faint focus:border-faint"
+                  />
+                </label>
+              )}
+              {wantsVisibility && (
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-sub">
+                  Visibilité
+                  <select
+                    disabled={locked}
+                    value={settings.visibility ?? "public"}
+                    onChange={(e) => setSettings((s) => ({ ...s, visibility: e.target.value as Visibility }))}
+                    className="h-10 rounded-full border border-line bg-bg px-3.5 text-sm font-normal text-fg outline-none focus:border-faint"
+                  >
+                    {VISIBILITY.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
+
+          {!locked && missing.length > 0 && (
+            <ul className="flex flex-col gap-0.5 rounded-2xl bg-warn-soft px-4 py-2.5 text-sm text-warn">
+              {missing.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          )}
 
           {post && post.targets.some((t) => t.error || t.url) && (
             <ul className="flex flex-col gap-1.5">
@@ -334,7 +410,7 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
               </div>
             )}
           </div>
-          <PostPreview channel={previewChannel} content={content} media={media} />
+          <PostPreview channel={previewChannel} content={content} media={media} title={settings.title} />
         </div>
       </div>
 
@@ -381,11 +457,11 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
               {busy === "draft" && <LoaderCircle className="size-4 animate-spin" />}
               Brouillon
             </Button>
-            <Button variant="soft" disabled={working || tooLong} onClick={() => submit("now")}>
+            <Button variant="soft" disabled={working || tooLong || missing.length > 0} onClick={() => submit("now")}>
               {busy === "now" ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
               Publier maintenant
             </Button>
-            <Button variant="primary" disabled={working || tooLong} onClick={() => submit("schedule")}>
+            <Button variant="primary" disabled={working || tooLong || missing.length > 0} onClick={() => submit("schedule")}>
               {busy === "schedule" && <LoaderCircle className="size-4 animate-spin" />}
               Programmer
             </Button>
@@ -428,7 +504,17 @@ function Rich({ text, color }: { text: string; color: string }) {
   );
 }
 
-function PostPreview({ channel, content, media }: { channel?: ChannelDTO; content: string; media: MediaDTO[] }) {
+function PostPreview({
+  channel,
+  content,
+  media,
+  title: rawTitle,
+}: {
+  channel?: ChannelDTO;
+  content: string;
+  media: MediaDTO[];
+  title?: string;
+}) {
   if (!channel) {
     return (
       <div className="grid flex-1 place-items-center rounded-3xl border border-dashed border-line px-6 py-12 text-center text-sm text-sub">
@@ -438,6 +524,7 @@ function PostPreview({ channel, content, media }: { channel?: ChannelDTO; conten
   }
   const meta = providerMeta(channel.provider);
   const [fits, overflow] = splitAt(content, meta.maxLength);
+  const title = meta.options?.includes("title") ? rawTitle : undefined;
 
   return (
     <div className="rounded-3xl border border-line bg-surface p-4 shadow-card">
@@ -448,6 +535,7 @@ function PostPreview({ channel, content, media }: { channel?: ChannelDTO; conten
           <p className="truncate text-xs text-sub">{channel.handle} · maintenant</p>
         </div>
       </div>
+      {title && <p className="pt-3 text-[15px] font-semibold leading-snug">{title}</p>}
       {content ? (
         <p className="whitespace-pre-wrap break-words pt-3 text-sm leading-relaxed">
           <Rich text={fits} color={meta.color} />
@@ -459,14 +547,12 @@ function PostPreview({ channel, content, media }: { channel?: ChannelDTO; conten
       {media.length > 0 && (
         <div className={cn("mt-3 grid gap-1 overflow-hidden rounded-2xl", media.length > 1 && "grid-cols-2")}>
           {media.map((m, i) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <MediaThumb
               key={m.id}
-              src={`/api/media/${m.id}`}
-              alt=""
+              media={m}
               className={cn(
                 "w-full bg-muted object-cover",
-                media.length === 1 ? "max-h-72" : "aspect-square",
+                media.length === 1 ? "max-h-80" : "aspect-square",
                 media.length === 3 && i === 0 && "col-span-2 aspect-[2/1]",
               )}
             />

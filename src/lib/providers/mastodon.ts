@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { type Provider, ProviderError, http, readJson } from "./types";
+import { type Provider, ProviderError, UPLOAD_TIMEOUT, http, readJson } from "./types";
 
 function instanceUrl(raw: string) {
   const host = raw
@@ -42,9 +42,16 @@ export const mastodon: Provider = {
     for (const file of media) {
       const form = new FormData();
       form.append("file", new Blob([await readFile(file.path)], { type: file.mime }), file.name);
-      const res = await http(`${c.instance}/api/v2/media`, { method: "POST", headers: auth, body: form });
+      const res = await http(`${c.instance}/api/v2/media`, { method: "POST", headers: auth, body: form }, UPLOAD_TIMEOUT);
       const data = await readJson(res);
       if (!res.ok) throw new ProviderError(`Mastodon a refusé « ${file.name} » : ${data.error ?? res.status}`);
+      // 202 = média encore en traitement (vidéo) : l'instance répond 200 quand il est prêt.
+      for (let i = 0; res.status === 202 && i < 90; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const check = await http(`${c.instance}/api/v1/media/${data.id}`, { headers: auth });
+        if (check.status === 200) break;
+        if (check.status !== 206) throw new ProviderError(`Mastodon n'a pas pu traiter « ${file.name} ».`);
+      }
       ids.push(data.id);
     }
     const res = await http(`${c.instance}/api/v1/statuses`, {

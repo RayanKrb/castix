@@ -18,6 +18,11 @@ export type TargetDTO = {
 
 export type PostStatus = "DRAFT" | "SCHEDULED" | "PUBLISHING" | "PUBLISHED" | "PARTIAL" | "FAILED";
 
+export type Visibility = "public" | "unlisted" | "private";
+
+/** Options propres à certains réseaux (titre YouTube, visibilité YouTube/TikTok). */
+export type PostSettings = { title?: string; visibility?: Visibility };
+
 export type PostDTO = {
   id: string;
   content: string;
@@ -25,7 +30,18 @@ export type PostDTO = {
   scheduledAt: string | null;
   publishedAt: string | null;
   media: MediaDTO[];
+  settings: PostSettings;
   targets: TargetDTO[];
 };
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
+export function parseSettings(json: string): PostSettings {
+  try {
+    const s = JSON.parse(json);
+    return {
+      title: typeof s?.title === "string" ? s.title.slice(0, 100) : undefined,
+      visibility: ["public", "unlisted", "private"].includes(s?.visibility) ? s.visibility : undefined,
+    };
+  } catch {
+    return {};
+  }
+}

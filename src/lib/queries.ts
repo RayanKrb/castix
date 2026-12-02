@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { parseMedia } from "./media";
-import type { ChannelDTO, PostDTO, PostStatus, TargetDTO } from "./types";
+import { type ChannelDTO, type PostDTO, type PostStatus, type TargetDTO, parseSettings } from "./types";
 
 export async function listChannels(): Promise<ChannelDTO[]> {
   const rows = await db.channel.findMany({ orderBy: { createdAt: "asc" } });
@@ -20,6 +20,7 @@ export async function listPosts(): Promise<PostDTO[]> {
     scheduledAt: p.scheduledAt?.toISOString() ?? null,
     publishedAt: p.publishedAt?.toISOString() ?? null,
     media: parseMedia(p.media),
+    settings: parseSettings(p.settings),
     targets: p.targets.map((t) => ({
       id: t.id,
       channelId: t.channelId,

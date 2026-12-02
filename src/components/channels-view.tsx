@@ -1,20 +1,39 @@
 "use client";
 
-import { ExternalLink, LoaderCircle, Lock, Plus, TriangleAlert } from "lucide-react";
+import { Check, Copy, ExternalLink, KeyRound, LoaderCircle, Lock, Plus, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { connectChannel, deleteChannel } from "@/lib/actions";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { connectChannel, deleteChannel, saveProviderApp } from "@/lib/actions";
 import { PROVIDERS, type ProviderMeta, UPCOMING, providerMeta } from "@/lib/providers/meta";
 import { useApp } from "./app-context";
 import { Button, ChannelAvatar, CloseButton, Modal, ProviderDot } from "./ui";
 
-export function ChannelsView() {
-  const { channels, report } = useApp();
+const INPUT =
+  "h-11 rounded-full border border-line bg-bg px-4 font-normal outline-none transition placeholder:text-faint focus:border-faint";
+
+export function ChannelsView({
+  configured,
+  flash,
+}: {
+  configured: string[];
+  flash: { connected?: string; error?: string };
+}) {
+  const { channels, report, toast } = useApp();
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [connecting, setConnecting] = useState<ProviderMeta | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+
+  // Retour d'une connexion OAuth : on affiche le résultat puis on nettoie l'adresse.
+  const flashed = useRef(false);
+  useEffect(() => {
+    if (flashed.current || (!flash.connected && !flash.error)) return;
+    flashed.current = true;
+    if (flash.error) toast(flash.error, true);
+    else if (flash.connected) toast(flash.connected);
+    router.replace("/channels");
+  }, [flash, toast, router]);
 
   async function disconnect(id: string) {
     setBusy(id);
@@ -83,7 +102,9 @@ export function ChannelsView() {
               </span>
               <span>
                 <span className="block font-semibold">{p.name}</span>
-                <span className="block text-[13px] text-sub">{p.maxLength} caractères</span>
+                <span className="block text-[13px] text-sub">
+                  {p.media.requires === "video" ? "Vidéo" : p.media.video ? "Texte, images, vidéo" : "Texte et images"}
+                </span>
               </span>
             </button>
           ))}
@@ -99,13 +120,183 @@ export function ChannelsView() {
             </span>
           ))}
         </div>
-        <p className="max-w-xl text-[13px] text-faint">
-          Ces réseaux demandent une application développeur validée par chaque plateforme avant de pouvoir publier.
-        </p>
       </section>
 
-      {connecting && <ConnectDialog provider={connecting} onClose={() => setConnecting(null)} />}
+      {connecting &&
+        (connecting.oauth ? (
+          <OAuthDialog
+            provider={connecting}
+            configured={configured.includes(connecting.id)}
+            onClose={() => setConnecting(null)}
+          />
+        ) : (
+          <ConnectDialog provider={connecting} onClose={() => setConnecting(null)} />
+        ))}
     </div>
+  );
+}
+
+function DialogHeader({ provider, onClose }: { provider: ProviderMeta; onClose: () => void }) {
+  return (
+    <div className="flex items-start justify-between">
+      <div className="flex items-center gap-3">
+        <ProviderDot provider={provider.id} size={40} />
+        <h2 className="text-lg font-semibold tracking-tight">Connecter {provider.name}</h2>
+      </div>
+      <CloseButton onClick={onClose} />
+    </div>
+  );
+}
+
+function Help({ provider }: { provider: ProviderMeta }) {
+  return (
+    <p className="rounded-2xl bg-muted/70 px-4 py-3 text-[13px] leading-relaxed text-sub">
+      {provider.help}
+      {provider.helpUrl && (
+        <a
+          href={provider.helpUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="ml-1 inline-flex items-center gap-1 font-medium text-fg hover:underline"
+        >
+          Ouvrir <ExternalLink className="size-3" />
+        </a>
+      )}
+    </p>
+  );
+}
+
+function ErrorLine({ error }: { error: string | null }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="flex items-start gap-2 rounded-2xl bg-bad-soft px-4 py-2.5 text-sm font-medium text-bad">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+      {error}
+    </p>
+  );
+}
+
+/** Réseaux OAuth : d'abord les clés de l'application développeur, puis l'autorisation chez le réseau. */
+function OAuthDialog({ provider, configured, onClose }: { provider: ProviderMeta; configured: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  const [ready, setReady] = useState(configured);
+  const [clientId, setClientId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+
+  const oauth = provider.oauth!;
+  const callback = `${origin}/api/oauth/${provider.id}/callback`;
+  const needsHttps = oauth.https && origin.startsWith("http://");
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const result = await saveProviderApp(provider.id, clientId, secret);
+    setBusy(false);
+    if (!result.ok) return setError(result.error);
+    setReady(true);
+    startTransition(() => router.refresh());
+  }
+
+  return (
+    <Modal onClose={onClose} label={`Connecter ${provider.name}`} className="sm:max-w-[480px]">
+      <div className="flex flex-col gap-4 overflow-y-auto p-6">
+        <DialogHeader provider={provider} onClose={onClose} />
+
+        {ready ? (
+          <>
+            <p className="flex items-center gap-2 rounded-2xl bg-ok-soft px-4 py-3 text-sm font-medium text-ok">
+              <Check className="size-4 shrink-0" />
+              Clés de l'application enregistrées.
+            </p>
+            <p className="text-[13px] leading-relaxed text-sub">
+              Tu vas être redirigé vers {provider.name} pour autoriser Castix à publier sur ton compte.
+            </p>
+            {needsHttps && (
+              <ErrorLine error={`${provider.name} refuse les adresses en http : ouvre Castix en https (APP_URL) pour ce réseau.`} />
+            )}
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <Button variant="ghost" size="sm" onClick={() => setReady(false)}>
+                <KeyRound className="size-3.5" />
+                Changer les clés
+              </Button>
+              <a
+                href={`/api/oauth/${provider.id}/start`}
+                className="inline-flex h-10 items-center rounded-full bg-accent px-4 text-sm font-medium text-white transition hover:brightness-110"
+              >
+                Continuer avec {provider.name}
+              </a>
+            </div>
+          </>
+        ) : (
+          <form onSubmit={save} className="flex flex-col gap-4">
+            <Help provider={provider} />
+
+            <div className="flex flex-col gap-1.5 text-sm font-medium">
+              Adresse de retour à déclarer
+              <div className="flex h-11 items-center gap-2 rounded-full border border-dashed border-line bg-bg pl-4 pr-1.5">
+                <code className="min-w-0 flex-1 truncate font-mono text-xs font-normal text-sub">{callback}</code>
+                <Button
+                  variant="soft"
+                  size="sm"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(callback);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  }}
+                >
+                  {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                  {copied ? "Copié" : "Copier"}
+                </Button>
+              </div>
+            </div>
+
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              {oauth.idLabel}
+              <input
+                autoFocus
+                required
+                autoComplete="off"
+                spellCheck={false}
+                value={clientId}
+                onChange={(e) => setClientId(e.target.value)}
+                className={INPUT}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              {oauth.secretLabel}
+              <input
+                required
+                type="password"
+                autoComplete="off"
+                value={secret}
+                onChange={(e) => setSecret(e.target.value)}
+                className={INPUT}
+              />
+            </label>
+
+            <ErrorLine error={error} />
+
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <span className="flex items-center gap-1.5 text-xs text-faint">
+                <Lock className="size-3.5" />
+                Chiffré et stocké sur ta machine
+              </span>
+              <Button type="submit" variant="primary" disabled={busy}>
+                {busy && <LoaderCircle className="size-4 animate-spin" />}
+                Enregistrer
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
+    </Modal>
   );
 }
 
@@ -132,27 +323,8 @@ function ConnectDialog({ provider, onClose }: { provider: ProviderMeta; onClose:
   return (
     <Modal onClose={onClose} label={`Connecter ${provider.name}`} className="sm:max-w-[460px]">
       <form onSubmit={submit} className="flex flex-col gap-4 overflow-y-auto p-6">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <ProviderDot provider={provider.id} size={40} />
-            <h2 className="text-lg font-semibold tracking-tight">Connecter {provider.name}</h2>
-          </div>
-          <CloseButton onClick={onClose} />
-        </div>
-
-        <p className="rounded-2xl bg-muted/70 px-4 py-3 text-[13px] leading-relaxed text-sub">
-          {provider.help}
-          {provider.helpUrl && (
-            <a
-              href={provider.helpUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="ml-1 inline-flex items-center gap-1 font-medium text-fg hover:underline"
-            >
-              Ouvrir <ExternalLink className="size-3" />
-            </a>
-          )}
-        </p>
+        <DialogHeader provider={provider} onClose={onClose} />
+        <Help provider={provider} />
 
         {provider.fields.map((f, i) => (
           <label key={f.key} className="flex flex-col gap-1.5 text-sm font-medium">
@@ -166,17 +338,12 @@ function ConnectDialog({ provider, onClose }: { provider: ProviderMeta; onClose:
               placeholder={f.placeholder}
               value={values[f.key] ?? ""}
               onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-              className="h-11 rounded-full border border-line bg-bg px-4 font-normal outline-none transition placeholder:text-faint focus:border-faint"
+              className={INPUT}
             />
           </label>
         ))}
 
-        {error && (
-          <p role="alert" className="flex items-start gap-2 rounded-2xl bg-bad-soft px-4 py-2.5 text-sm font-medium text-bad">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-            {error}
-          </p>
-        )}
+        <ErrorLine error={error} />
 
         <div className="flex items-center justify-between gap-3 pt-1">
           <span className="flex items-center gap-1.5 text-xs text-faint">

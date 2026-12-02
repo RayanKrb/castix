@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { deletePost, retryPost } from "@/lib/actions";
 import type { PostDTO, PostStatus } from "@/lib/types";
 import { useApp } from "./app-context";
-import { Button, ChannelAvatar, LocalTime, StatusBadge, cn } from "./ui";
+import { Button, ChannelAvatar, LocalTime, MediaThumb, StatusBadge, cn } from "./ui";
 
 const FILTERS: { id: string; label: string; match: PostStatus[] }[] = [
   { id: "all", label: "Tous", match: [] },
@@ -129,16 +129,14 @@ export function PostsView({ posts }: { posts: PostDTO[] }) {
 
                 <div className="flex gap-3">
                   {post.media[0] && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={`/api/media/${post.media[0].id}`}
-                      alt=""
-                      className="size-16 shrink-0 rounded-2xl bg-muted object-cover"
-                    />
+                    <MediaThumb media={post.media[0]} className="size-16 shrink-0 rounded-2xl bg-muted object-cover" />
                   )}
-                  <p className="line-clamp-3 whitespace-pre-wrap break-words text-[15px] leading-relaxed">
-                    {post.content || <span className="text-faint">Sans texte</span>}
-                  </p>
+                  <div className="min-w-0">
+                    {post.settings.title && <p className="truncate font-semibold">{post.settings.title}</p>}
+                    <p className="line-clamp-3 whitespace-pre-wrap break-words text-[15px] leading-relaxed">
+                      {post.content || <span className="text-faint">Sans texte</span>}
+                    </p>
+                  </div>
                 </div>
 
                 {post.targets.length > 0 && (

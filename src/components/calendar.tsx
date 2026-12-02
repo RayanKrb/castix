@@ -7,7 +7,7 @@ import { useMemo, useState, useTransition } from "react";
 import { reschedulePost } from "@/lib/actions";
 import type { PostDTO } from "@/lib/types";
 import { useApp } from "./app-context";
-import { Button, ChannelAvatar, STATUS, cn, fmtTime, useMounted } from "./ui";
+import { Button, ChannelAvatar, MediaThumb, STATUS, cn, fmtTime, useMounted } from "./ui";
 
 type View = "week" | "month";
 const DND = "application/x-castix-post";
@@ -295,7 +295,7 @@ function PostChip({ post, at, compact }: { post: PostDTO; at: Date; compact?: bo
   const status = STATUS[post.status];
   const movable = MOVABLE.includes(post.status);
   const targets = post.targets.map((t) => channels.find((c) => c.id === t.channelId)).filter((c) => !!c);
-  const label = post.content || (post.media.length ? "Image" : "Sans texte");
+  const label = post.settings.title || post.content || (post.media.length ? "Média" : "Sans texte");
 
   const common = {
     draggable: movable,
@@ -343,13 +343,7 @@ function PostChip({ post, at, compact }: { post: PostDTO; at: Date; compact?: bo
         </span>
       </span>
       {post.media[0] && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={`/api/media/${post.media[0].id}`}
-          alt=""
-          draggable={false}
-          className="h-20 w-full rounded-xl bg-muted object-cover"
-        />
+        <MediaThumb media={post.media[0]} className="h-20 w-full rounded-xl bg-muted object-cover" />
       )}
       <span className="line-clamp-3 break-words text-[13px] leading-snug">{label}</span>
       {targets.length > 0 && (

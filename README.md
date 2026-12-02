@@ -13,10 +13,14 @@ npm run dev               # http://localhost:4100
 
 ## Ce qui marche
 
-- **Canaux** : Bluesky, Mastodon, Discord (webhook), Telegram (bot). Identifiants chiffrés en AES-256-GCM.
-- **Éditeur** : multi-canaux, compteur de caractères par réseau, aperçu, jusqu'à 4 images (glisser, coller ou choisir).
+- **Canaux par autorisation (OAuth)** : YouTube, TikTok, Instagram, Facebook (pages), X, LinkedIn. Chaque réseau demande les clés de ta propre application développeur, à saisir dans Canaux.
+- **Canaux par identifiants** : Bluesky, Mastodon, Discord (webhook), Telegram (bot).
+- **Éditeur** : multi-canaux, compteur de caractères par réseau, aperçu, 4 images ou 1 vidéo, titre et visibilité pour YouTube et TikTok.
 - **Calendrier** : vues semaine et mois, glisser-déposer pour déplacer un post.
 - **Publication** : brouillon, programmation, envoi immédiat, reprise des échecs canal par canal.
+- Identifiants et clés chiffrés en AES-256-GCM.
+
+Instagram et TikTok exigent que Castix soit joignable en https : renseigner `APP_URL`.
 
 ## Architecture
 

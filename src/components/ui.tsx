@@ -65,7 +65,7 @@ export function ProviderDot({ provider, size = 16 }: { provider: string; size?: 
   return (
     <span
       className="inline-grid shrink-0 place-items-center rounded-full font-bold text-white"
-      style={{ width: size, height: size, background: meta.color, fontSize: size * 0.58, lineHeight: 1 }}
+      style={{ width: size, height: size, background: meta.color, fontSize: size * (meta.glyph.length > 1 ? 0.42 : 0.58), lineHeight: 1 }}
       title={meta.name}
     >
       {meta.glyph}
@@ -112,6 +112,17 @@ export function ChannelAvatar({
       )}
     </span>
   );
+}
+
+// ───────── Vignette média (image ou vidéo) ─────────
+
+export function MediaThumb({ media, className }: { media: { id: string; mime: string }; className?: string }) {
+  const src = `/api/media/${media.id}`;
+  if (media.mime.startsWith("video/")) {
+    return <video src={`${src}#t=0.1`} muted playsInline preload="metadata" className={className} />;
+  }
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt="" draggable={false} className={className} />;
 }
 
 // ───────── Statut ─────────

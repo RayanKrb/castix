@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { type Provider, ProviderError, http, readJson } from "./types";
+import { type Provider, ProviderError, UPLOAD_TIMEOUT, http, readJson } from "./types";
 
 const WEBHOOK = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
 
@@ -27,7 +27,7 @@ export const discord: Provider = {
     for (const [i, file] of media.entries()) {
       form.append(`files[${i}]`, new Blob([await readFile(file.path)], { type: file.mime }), file.name);
     }
-    const res = await http(`${c.webhook}?wait=true`, { method: "POST", body: form });
+    const res = await http(`${c.webhook}?wait=true`, { method: "POST", body: form }, UPLOAD_TIMEOUT);
     const data = await readJson(res);
     if (!res.ok) throw new ProviderError(`Discord : ${data.message ?? res.status}`);
     return {

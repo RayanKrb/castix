@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { type Provider, ProviderError, http, readJson } from "./types";
+import { type Provider, ProviderError, UPLOAD_TIMEOUT, http, readJson } from "./types";
 
 async function call(token: string, method: string, body: FormData | Record<string, unknown>) {
   const isForm = body instanceof FormData;
@@ -7,7 +7,7 @@ async function call(token: string, method: string, body: FormData | Record<strin
     method: "POST",
     headers: isForm ? undefined : { "content-type": "application/json" },
     body: isForm ? body : JSON.stringify(body),
-  });
+  }, isForm ? UPLOAD_TIMEOUT : undefined);
   const data = await readJson(res);
   if (!data.ok) {
     if (res.status === 401 || res.status === 404) throw new ProviderError("Jeton de bot refusé par Telegram.");
@@ -15,6 +15,8 @@ async function call(token: string, method: string, body: FormData | Record<strin
   }
   return data.result;
 }
+
+const kind = (m: { mime: string }) => (m.mime.startsWith("video/") ? "video" : "photo");
 
 type Sent = { message_id: number; chat: { username?: string } };
 
@@ -49,16 +51,16 @@ export const telegram: Provider = {
     if (media.length === 1) {
       const form = new FormData();
       form.append("chat_id", c.chat);
-      form.append("photo", new Blob([await readFile(media[0].path)], { type: media[0].mime }), media[0].name);
+      form.append(kind(media[0]), new Blob([await readFile(media[0].path)], { type: media[0].mime }), media[0].name);
       if (caption) form.append("caption", caption);
-      first = await call(c.token, "sendPhoto", form);
+      first = await call(c.token, kind(media[0]) === "video" ? "sendVideo" : "sendPhoto", form);
     } else if (media.length > 1) {
       const form = new FormData();
       form.append("chat_id", c.chat);
       const group = [];
       for (const [i, file] of media.entries()) {
         form.append(`f${i}`, new Blob([await readFile(file.path)], { type: file.mime }), file.name);
-        group.push({ type: "photo", media: `attach://f${i}`, ...(i === 0 && caption ? { caption } : {}) });
+        group.push({ type: kind(file), media: `attach://f${i}`, ...(i === 0 && caption ? { caption } : {}) });
       }
       form.append("media", JSON.stringify(group));
       first = (await call(c.token, "sendMediaGroup", form))[0];

@@ -1,8 +1,22 @@
-import { unseal } from "./crypto";
+import { getClient, publicOrigin } from "./apps";
+import { seal, unseal } from "./crypto";
 import { db } from "./db";
 import { mediaPath, parseMedia } from "./media";
 import { getProvider } from "./providers";
-import { type Credentials, ProviderError } from "./providers/types";
+import { type Credentials, type Provider, ProviderError } from "./providers/types";
+import { parseSettings } from "./types";
+
+/** Renouvelle le jeton OAuth s'il expire dans les deux minutes, et enregistre le nouveau. */
+async function freshCredentials(provider: Provider, channel: { id: string; credentials: string }) {
+  const credentials = unseal<Credentials>(channel.credentials);
+  const expiresAt = Number(credentials.expiresAt);
+  if (!provider.oauth?.refresh || !expiresAt || expiresAt > Date.now() + 120_000) return credentials;
+  const client = await getClient(provider.id);
+  if (!client) throw new ProviderError("Les clés de l'application ont été retirées : reconfigure ce réseau.");
+  const renewed = await provider.oauth.refresh(credentials, client);
+  await db.channel.update({ where: { id: channel.id }, data: { credentials: seal(renewed) } });
+  return renewed;
+}
 
 /**
  * Publie un post sur chacune de ses cibles pas encore publiées.
@@ -15,14 +29,22 @@ export async function publishPost(postId: string) {
   });
   if (!post) return null;
 
-  const media = parseMedia(post.media).map((m) => ({ path: mediaPath(m.id), name: m.name, mime: m.mime }));
+  const origin = publicOrigin();
+  const settings = parseSettings(post.settings);
+  const media = parseMedia(post.media).map((m) => ({
+    path: mediaPath(m.id),
+    name: m.name,
+    mime: m.mime,
+    size: m.size,
+    url: origin ? `${origin}/api/media/${m.id}` : undefined,
+  }));
 
   for (const target of post.targets) {
     if (target.status === "PUBLISHED") continue;
     try {
       const provider = getProvider(target.channel.provider);
-      const credentials = unseal<Credentials>(target.channel.credentials);
-      const { url } = await provider.publish(credentials, { text: post.content, media });
+      const credentials = await freshCredentials(provider, target.channel);
+      const { url } = await provider.publish(credentials, { text: post.content, media, ...settings });
       await db.postTarget.update({
         where: { id: target.id },
         data: { status: "PUBLISHED", url: url ?? null, error: null, publishedAt: new Date() },

@@ -22,6 +22,7 @@ model Post {
   id          String       @id @default(cuid())
   content     String
   media       String       @default("[]") // JSON : [{ id, name, mime, size }]
+  settings    String       @default("{}") // JSON : { title?, visibility? }
   status      String       @default("DRAFT") // DRAFT | SCHEDULED | PUBLISHING | PUBLISHED | PARTIAL | FAILED
   scheduledAt DateTime?
   publishedAt DateTime?
@@ -44,4 +45,11 @@ model PostTarget {
   channel     Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
 
   @@unique([postId, channelId])
+}
+
+// Clés d'application développeur (OAuth) saisies par l'utilisateur, une par réseau.
+model ProviderApp {
+  provider    String   @id
+  credentials String // JSON chiffré : { clientId, clientSecret }
+  updatedAt   DateTime @updatedAt
 }

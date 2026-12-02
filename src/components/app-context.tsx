@@ -3,7 +3,7 @@
 import { Check, TriangleAlert } from "lucide-react";
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { Result } from "@/lib/actions";
-import type { ChannelDTO, MediaDTO, PostDTO } from "@/lib/types";
+import type { ChannelDTO, MediaDTO, PostDTO, PostSettings } from "@/lib/types";
 import { Composer } from "./composer";
 import { cn } from "./ui";
 
@@ -11,7 +11,7 @@ export type ComposerInit = {
   post?: PostDTO;
   date?: Date;
   /** Contenu de départ pour un nouveau post (duplication). */
-  seed?: { content: string; media: MediaDTO[]; channelIds: string[] };
+  seed?: { content: string; media: MediaDTO[]; settings?: PostSettings; channelIds: string[] };
 };
 
 type Toast = { id: number; text: string; warn: boolean };

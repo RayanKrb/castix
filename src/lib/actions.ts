@@ -1,14 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { seal } from "./crypto";
+import { saveClient } from "./apps";
+import { upsertChannel } from "./channels";
 import { db } from "./db";
-import { MAX_MEDIA, isSafeMediaId } from "./media";
+import { MAX_MEDIA, isSafeMediaId, isVideo } from "./media";
 import { getProvider } from "./providers";
 import { countChars, providerMeta } from "./providers/meta";
 import { ProviderError } from "./providers/types";
 import { publishPost } from "./publish";
-import type { MediaDTO } from "./types";
+import { type MediaDTO, type PostSettings, parseSettings } from "./types";
 
 export type Result = { ok: true; notice?: string; warn?: boolean } | { ok: false; error: string };
 
@@ -20,17 +21,9 @@ const refresh = () => revalidatePath("/", "layout");
 export async function connectChannel(providerId: string, fields: Record<string, string>): Promise<Result> {
   try {
     const provider = getProvider(providerId);
+    if (!provider.connect) return fail("Ce réseau se connecte par autorisation, pas par identifiants.");
     const account = await provider.connect(fields);
-    const existing = await db.channel.findFirst({ where: { provider: providerId, handle: account.handle, name: account.name } });
-    const data = {
-      provider: providerId,
-      name: account.name,
-      handle: account.handle,
-      avatar: account.avatar ?? null,
-      credentials: seal(account.credentials),
-    };
-    if (existing) await db.channel.update({ where: { id: existing.id }, data });
-    else await db.channel.create({ data });
+    await upsertChannel(providerId, account);
     refresh();
     return { ok: true, notice: `${account.name} est connecté.` };
   } catch (e) {
@@ -38,6 +31,18 @@ export async function connectChannel(providerId: string, fields: Record<string, 
     console.error("[castix] connexion", e);
     return fail("La connexion a échoué. Réessaie dans un instant.");
   }
+}
+
+/** Enregistre les clés de l'application développeur d'un réseau OAuth. */
+export async function saveProviderApp(providerId: string, clientId: string, clientSecret: string): Promise<Result> {
+  const meta = providerMeta(providerId);
+  if (!meta.oauth) return fail("Ce réseau n'utilise pas de clés d'application.");
+  const id = (clientId ?? "").trim();
+  const secret = (clientSecret ?? "").trim();
+  if (!id || !secret) return fail("Renseigne les deux clés.");
+  await saveClient(providerId, { clientId: id, clientSecret: secret });
+  refresh();
+  return { ok: true };
 }
 
 export async function deleteChannel(id: string): Promise<Result> {
@@ -53,6 +58,7 @@ export type SavePostInput = {
   content: string;
   channelIds: string[];
   media: MediaDTO[];
+  settings?: PostSettings;
   scheduledAt: string | null;
   mode: "draft" | "schedule" | "now";
 };
@@ -76,6 +82,9 @@ function summarize(result: Awaited<ReturnType<typeof publishPost>>): Result {
 export async function savePost(input: SavePostInput): Promise<Result> {
   const content = (input.content ?? "").trim();
   const media = (input.media ?? []).filter((m) => isSafeMediaId(m.id)).slice(0, MAX_MEDIA);
+  const settings = parseSettings(JSON.stringify(input.settings ?? {}));
+  const hasVideo = media.some(isVideo);
+  if (hasVideo && media.length > 1) return fail("Une vidéo ne peut pas être accompagnée d'autres médias.");
   const channelIds = [...new Set(input.channelIds ?? [])];
   const channels = await db.channel.findMany({ where: { id: { in: channelIds } } });
 
@@ -86,6 +95,10 @@ export async function savePost(input: SavePostInput): Promise<Result> {
       const meta = providerMeta(c.provider);
       const over = countChars(content) - meta.maxLength;
       if (over > 0) return fail(`Trop long pour ${meta.name} : ${over} caractère${over > 1 ? "s" : ""} en trop.`);
+      if (meta.media.requires === "video" && !hasVideo) return fail(`${meta.name} demande une vidéo.`);
+      if (meta.media.requires === "media" && media.length === 0) return fail(`${meta.name} demande une image ou une vidéo.`);
+      if (hasVideo && !meta.media.video) return fail(`La vidéo n'est pas encore prise en charge sur ${meta.name}.`);
+      if (meta.options?.includes("title") && !settings.title?.trim()) return fail(`Donne un titre à ta vidéo ${meta.name}.`);
     }
   } else if (!content && media.length === 0) {
     return fail("Le brouillon est vide.");
@@ -100,7 +113,7 @@ export async function savePost(input: SavePostInput): Promise<Result> {
   if (input.mode === "now") scheduledAt = new Date();
 
   const status = input.mode === "draft" ? "DRAFT" : input.mode === "schedule" ? "SCHEDULED" : "PUBLISHING";
-  const data = { content, media: JSON.stringify(media), status, scheduledAt };
+  const data = { content, media: JSON.stringify(media), settings: JSON.stringify(settings), status, scheduledAt };
   const targets = channels.map((c) => ({ channelId: c.id }));
 
   let id = input.id;

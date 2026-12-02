@@ -64,6 +64,9 @@ export const bluesky: Provider = {
   },
 
   async publish(c, { text, media }) {
+    if (media.some((m) => m.mime.startsWith("video/"))) {
+      throw new ProviderError("La vidéo sur Bluesky n'est pas encore prise en charge par Castix.");
+    }
     const s = await session(c);
     const auth = { authorization: `Bearer ${s.accessJwt}` };
 
