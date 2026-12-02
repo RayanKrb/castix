@@ -78,7 +78,7 @@ export async function updateAccount(input: { name: string; currentPassword?: str
   if (input.newPassword) {
     if (input.newPassword.length < 8) return fail("Le nouveau mot de passe doit faire au moins 8 caractères.");
     const row = await db.user.findUnique({ where: { id: me.id } });
-    if (!row || !verifyPassword(input.currentPassword ?? "", row.passwordHash)) {
+    if (!row || (row.passwordHash !== "" && !verifyPassword(input.currentPassword ?? "", row.passwordHash))) {
       return fail("Le mot de passe actuel est incorrect.");
     }
     data.passwordHash = hashPassword(input.newPassword);

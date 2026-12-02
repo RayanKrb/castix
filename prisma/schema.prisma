@@ -130,7 +130,7 @@ model User {
   id           String    @id @default(cuid())
   email        String    @unique
   name         String
-  passwordHash String // scrypt : sel:empreinte
+  passwordHash String    @default("") // scrypt : sel:empreinte ; vide pour un compte créé via Google
   role         String    @default("MEMBER") // OWNER | ADMIN | MEMBER | VIEWER
   createdAt    DateTime  @default(now())
   sessions     Session[]

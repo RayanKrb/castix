@@ -26,6 +26,7 @@ npm run dev               # http://localhost:4100
 - **Validation** : lien d'aperçu public d'un post, avec commentaires, sans compte.
 - **API publique et webhooks** : clé d'API et adresses à prévenir, dans Réglages.
 - **Publication** : brouillon, programmation, envoi immédiat, reprise des échecs canal par canal.
+- **Connexion avec Google** : facultative, avec `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` (ou les clés déjà saisies pour YouTube).
 - **Comptes et équipe** : connexion, quatre rôles, invitations par lien. Le premier compte créé devient propriétaire.
 - **Thèmes** : six thèmes (Nuit, Minuit, Forêt, Aurore, Clair, Sable).
 - Identifiants et clés chiffrés en AES-256-GCM.
