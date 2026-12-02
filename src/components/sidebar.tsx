@@ -113,8 +113,7 @@ export function Sidebar() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between pl-3.5 pt-3">
-          <span className="font-mono text-[11px] text-faint">v0.1</span>
+        <div className="flex justify-end pt-3">
           <ThemeButton />
         </div>
       </aside>

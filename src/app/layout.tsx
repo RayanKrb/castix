@@ -5,6 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Castix", template: "%s · Castix" },
+  icons: { icon: "/logo.svg" },
   description: "Écris une fois, diffuse partout. Programme tes publications sur tous tes réseaux.",
 };
 

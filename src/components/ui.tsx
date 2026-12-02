@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { LOGOS } from "@/lib/providers/logos";
 import { providerMeta } from "@/lib/providers/meta";
 import type { ChannelDTO, PostStatus } from "@/lib/types";
 
@@ -44,31 +45,51 @@ export function Button({
 
 // ───────── Logo ─────────
 
+/** Le logo vient de public/logo.svg : remplace ce fichier pour changer l'identité. */
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <svg viewBox="0 0 32 32" className="size-8" aria-hidden>
-        <rect width="32" height="32" rx="10" fill="var(--accent)" />
-        <circle cx="11" cy="21" r="3" fill="#fff" />
-        <path d="M11 13a8 8 0 0 1 8 8" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
-        <path d="M11 7a14 14 0 0 1 14 14" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" opacity=".55" />
-      </svg>
-      <span className="text-[19px] font-semibold tracking-tight">castix</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo.svg" alt="" className="size-8 rounded-[10px]" />
+      <span className="text-[17px] font-bold uppercase tracking-[0.14em]">Castix</span>
     </span>
   );
 }
 
 // ───────── Avatar de canal ─────────
 
+/** Logo officiel d'un réseau, dans la couleur du texte courant. */
+export function ProviderLogo({ provider, size = 16, className }: { provider: string; size?: number; className?: string }) {
+  const path = LOGOS[provider];
+  if (!path) return null;
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden className={className}>
+      <path d={path} />
+    </svg>
+  );
+}
+
+// Fond de la pastille quand il diffère de la couleur d'accent du réseau.
+const DOT_BACKGROUND: Record<string, string> = {
+  x: "#000000",
+  tiktok: "#000000",
+  instagram: "linear-gradient(45deg, #FFD600 0%, #FF7A00 25%, #FF0069 50%, #D300C5 75%, #7638FA 100%)",
+};
+
+/** Pastille ronde aux couleurs du réseau, avec son logo officiel en blanc. */
 export function ProviderDot({ provider, size = 16 }: { provider: string; size?: number }) {
   const meta = providerMeta(provider);
+  const background = DOT_BACKGROUND[provider] ?? meta.color;
   return (
     <span
-      className="inline-grid shrink-0 place-items-center rounded-full font-bold text-white"
-      style={{ width: size, height: size, background: meta.color, fontSize: size * (meta.glyph.length > 1 ? 0.42 : 0.58), lineHeight: 1 }}
+      className={cn(
+        "inline-grid shrink-0 place-items-center rounded-full font-bold text-white",
+        background === "#000000" && "ring-1 ring-inset ring-white/20",
+      )}
+      style={{ width: size, height: size, background, fontSize: size * 0.55, lineHeight: 1 }}
       title={meta.name}
     >
-      {meta.glyph}
+      {LOGOS[provider] ? <ProviderLogo provider={provider} size={Math.round(size * 0.56)} /> : meta.glyph}
     </span>
   );
 }

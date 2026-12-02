@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { connectChannel, deleteChannel, saveProviderApp } from "@/lib/actions";
 import { PROVIDERS, type ProviderMeta, UPCOMING, providerMeta } from "@/lib/providers/meta";
 import { useApp } from "./app-context";
-import { Button, ChannelAvatar, CloseButton, Modal, ProviderDot } from "./ui";
+import { Button, ChannelAvatar, CloseButton, Modal, ProviderDot, ProviderLogo } from "./ui";
 
 const INPUT =
   "h-11 rounded-full border border-line bg-bg px-4 font-normal outline-none transition placeholder:text-faint focus:border-faint";
@@ -115,7 +115,11 @@ export function ChannelsView({
         <h2 className="text-xs font-medium text-sub">Bientôt</h2>
         <div className="flex flex-wrap gap-1.5">
           {UPCOMING.map((name) => (
-            <span key={name} className="flex h-8 items-center rounded-full border border-dashed border-line px-3 text-[13px] text-sub">
+            <span
+              key={name}
+              className="flex h-8 items-center gap-2 rounded-full border border-dashed border-line px-3 text-[13px] text-sub"
+            >
+              <ProviderLogo provider={name.toLowerCase()} size={13} />
               {name}
             </span>
           ))}

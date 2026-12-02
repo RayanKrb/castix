@@ -10,6 +10,7 @@ export type ProviderField = {
 export type ProviderMeta = {
   id: string;
   name: string;
+  /** Couleur d'accent du réseau (liens de l'aperçu, pastille). */
   color: string;
   glyph: string;
   maxLength: number;
@@ -29,7 +30,7 @@ export const PROVIDERS: ProviderMeta[] = [
   {
     id: "youtube",
     name: "YouTube",
-    color: "#FF0033",
+    color: "#FF0000",
     glyph: "▶",
     maxLength: 5000,
     fields: [],
@@ -42,7 +43,7 @@ export const PROVIDERS: ProviderMeta[] = [
   {
     id: "tiktok",
     name: "TikTok",
-    color: "#111111",
+    color: "#FE2C55",
     glyph: "♪",
     maxLength: 2200,
     fields: [],
@@ -55,7 +56,7 @@ export const PROVIDERS: ProviderMeta[] = [
   {
     id: "instagram",
     name: "Instagram",
-    color: "#E1306C",
+    color: "#FF0069",
     glyph: "IG",
     maxLength: 2200,
     fields: [],
@@ -67,7 +68,7 @@ export const PROVIDERS: ProviderMeta[] = [
   {
     id: "facebook",
     name: "Facebook",
-    color: "#1877F2",
+    color: "#0866FF",
     glyph: "f",
     maxLength: 63206,
     fields: [],
@@ -79,7 +80,7 @@ export const PROVIDERS: ProviderMeta[] = [
   {
     id: "x",
     name: "X",
-    color: "#2B2B2E",
+    color: "#1D9BF0",
     glyph: "X",
     maxLength: 280,
     fields: [],
@@ -103,7 +104,7 @@ export const PROVIDERS: ProviderMeta[] = [
   {
     id: "bluesky",
     name: "Bluesky",
-    color: "#0A7AFF",
+    color: "#1185FE",
     glyph: "B",
     maxLength: 300,
     fields: [
@@ -142,7 +143,7 @@ export const PROVIDERS: ProviderMeta[] = [
   {
     id: "telegram",
     name: "Telegram",
-    color: "#27A7E7",
+    color: "#26A5E4",
     glyph: "T",
     maxLength: 4096,
     fields: [
