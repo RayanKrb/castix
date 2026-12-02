@@ -45,46 +45,28 @@ export function Button({
 
 // ───────── Logo ─────────
 
-/** Symbole « Orbite » : un C en anneau et un point qui part. L'icône d'onglet est dans public/logo.svg. */
+// Symbole « Relais » : un C qui contient une flèche d'envoi. L'icône d'onglet est dans public/logo.svg.
+const MARK_C = "M46 19A18 18 0 1 0 46 45";
+const MARK_ARROW = "M33 24l8 8-8 8";
+/** Rose de la marque : la flèche du logo le garde quel que soit le thème. */
+const BRAND = "#ff3d81";
+
 export function LogoMark({ size = 30 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden>
-      <circle
-        cx="32"
-        cy="32"
-        r="19"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="7"
-        strokeLinecap="round"
-        strokeDasharray="92 27.4"
-        transform="rotate(-23 32 32)"
-      />
-      <circle cx="45.4" cy="18.6" r="5.5" fill="var(--accent)" />
+    <svg viewBox="0 0 64 64" width={size} height={size} fill="none" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={MARK_C} stroke="currentColor" />
+      <path d={MARK_ARROW} stroke={BRAND} />
     </svg>
   );
 }
 
-/** Le logo en mouvement : l'anneau se trace, le point tourne en orbite. Sert d'indicateur de chargement. */
+/** Le logo en mouvement : le C se trace, la flèche part et revient. Sert d'indicateur de chargement. */
 export function LogoLoader({ size = 72, label }: { size?: number; label?: string }) {
   return (
     <div role="status" className="flex flex-col items-center gap-5">
-      <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden>
-        <circle
-          cx="32"
-          cy="32"
-          r="19"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="7"
-          strokeLinecap="round"
-          strokeDasharray="92 27.4"
-          transform="rotate(-23 32 32)"
-          className="ring-draw"
-        />
-        <g className="orbit">
-          <circle cx="45.4" cy="18.6" r="5.5" fill="var(--accent)" />
-        </g>
+      <svg viewBox="0 0 64 64" width={size} height={size} fill="none" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d={MARK_C} stroke="currentColor" pathLength={120} strokeDasharray="120" className="ring-draw" />
+        <path d={MARK_ARROW} stroke={BRAND} className="arrow-send" />
       </svg>
       {label ? <p className="text-[15px] font-medium text-sub">{label}</p> : <span className="sr-only">Chargement</span>}
     </div>
@@ -95,9 +77,7 @@ export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
       <LogoMark />
-      <span className="text-[22px] font-medium leading-none tracking-[-0.02em]">
-        castix<span className="text-accent">.</span>
-      </span>
+      <span className="font-mono text-[20px] font-bold leading-none tracking-[0.01em]">castix</span>
     </span>
   );
 }
