@@ -45,13 +45,33 @@ export function Button({
 
 // ───────── Logo ─────────
 
-/** Le logo vient de public/logo.svg : remplace ce fichier pour changer l'identité. */
+/** Symbole « Orbite » : un C en anneau et un point qui part. L'icône d'onglet est dans public/logo.svg. */
+export function LogoMark({ size = 30 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden>
+      <circle
+        cx="32"
+        cy="32"
+        r="19"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="7"
+        strokeLinecap="round"
+        strokeDasharray="92 27.4"
+        transform="rotate(-23 32 32)"
+      />
+      <circle cx="45.4" cy="18.6" r="5.5" fill="var(--accent)" />
+    </svg>
+  );
+}
+
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo.svg" alt="" className="size-8 rounded-[10px]" />
-      <span className="text-[17px] font-bold uppercase tracking-[0.14em]">Castix</span>
+    <span className={cn("inline-flex items-center gap-2", className)}>
+      <LogoMark />
+      <span className="text-[22px] font-medium leading-none tracking-[-0.02em]">
+        castix<span className="text-accent">.</span>
+      </span>
     </span>
   );
 }
