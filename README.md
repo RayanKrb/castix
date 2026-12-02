@@ -11,6 +11,8 @@ npx prisma db push
 npm run dev               # http://localhost:4100
 ```
 
+Sous Windows, double-clique sur `Castix.cmd` : il démarre le serveur si besoin et ouvre l'app dans le navigateur.
+
 ## Ce qui marche
 
 - **Canaux par autorisation (OAuth)** : YouTube, TikTok, Instagram, Facebook (pages), X, LinkedIn. Chaque réseau demande les clés de ta propre application développeur, à saisir dans Canaux.
