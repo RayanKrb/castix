@@ -48,7 +48,7 @@ export async function register(input: { name: string; email: string; password: s
   });
   if (invite) await db.invite.delete({ where: { id: invite.id } });
   await startSession(user.id);
-  redirect("/calendar");
+  return { ok: true };
 }
 
 export async function login(input: { email: string; password: string }): Promise<Result> {
@@ -60,7 +60,7 @@ export async function login(input: { email: string; password: string }): Promise
   }
   attempts.delete(email);
   await startSession(user.id);
-  redirect("/calendar");
+  return { ok: true };
 }
 
 export async function logout() {

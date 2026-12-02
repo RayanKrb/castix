@@ -65,6 +65,32 @@ export function LogoMark({ size = 30 }: { size?: number }) {
   );
 }
 
+/** Le logo en mouvement : l'anneau se trace, le point tourne en orbite. Sert d'indicateur de chargement. */
+export function LogoLoader({ size = 72, label }: { size?: number; label?: string }) {
+  return (
+    <div role="status" className="flex flex-col items-center gap-5">
+      <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden>
+        <circle
+          cx="32"
+          cy="32"
+          r="19"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray="92 27.4"
+          transform="rotate(-23 32 32)"
+          className="ring-draw"
+        />
+        <g className="orbit">
+          <circle cx="45.4" cy="18.6" r="5.5" fill="var(--accent)" />
+        </g>
+      </svg>
+      {label ? <p className="text-[15px] font-medium text-sub">{label}</p> : <span className="sr-only">Chargement</span>}
+    </div>
+  );
+}
+
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>

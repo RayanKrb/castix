@@ -174,3 +174,50 @@ button:not(:disabled),
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ───────── Logo animé (chargement) et décor en orbites ───────── */
+
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: 120;
+    opacity: 0.2;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes glow-pulse {
+  50% {
+    opacity: 0.75;
+    transform: scale(1.08);
+  }
+}
+
+/* Tourne autour du centre du dessin (et non de l'élément), pour les SVG. */
+.orbit {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: orbit var(--orbit-speed, 1.15s) cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+}
+.orbit-slow {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: orbit var(--orbit-speed, 30s) linear infinite;
+}
+.ring-draw {
+  animation: ring-draw 0.9s ease-out both;
+}
+.rise-in {
+  animation: rise-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.glow-pulse {
+  animation: glow-pulse 5s ease-in-out infinite;
+}

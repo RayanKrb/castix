@@ -1,21 +1,13 @@
 "use client";
 
-import { CalendarClock, LoaderCircle, Repeat, TriangleAlert, Users } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, Mail, TriangleAlert, User } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { login, register } from "@/lib/auth-actions";
-import { Button, Logo, ProviderDot } from "./ui";
-
-const FIELD =
-  "h-12 rounded-2xl border border-line bg-surface px-4 text-[15px] font-normal outline-none transition placeholder:text-faint focus:border-accent focus:ring-4 focus:ring-accent/15";
+import { LogoLoader, LogoMark, ProviderLogo, cn } from "./ui";
 
 const NETWORKS = ["youtube", "tiktok", "instagram", "x", "linkedin", "facebook", "bluesky", "mastodon", "discord", "telegram"];
-
-const POINTS = [
-  { icon: CalendarClock, title: "Un seul calendrier", text: "Tous tes réseaux, jour par jour, au même endroit." },
-  { icon: Repeat, title: "Programme et oublie", text: "Posts récurrents, fils, reprise des échecs." },
-  { icon: Users, title: "À plusieurs", text: "Rôles, invitations et validation par lien." },
-];
 
 function GoogleMark() {
   return (
@@ -28,83 +20,80 @@ function GoogleMark() {
   );
 }
 
-/** Volet de marque : ce que fait Castix, avec un aperçu stylisé de l'interface. */
-function BrandPanel() {
+/** Décor : de grandes orbites qui tournent lentement derrière le formulaire, reprise du logo. */
+function Orbits() {
+  const rings = [
+    { r: 210, speed: "26s", dot: 5 },
+    { r: 340, speed: "44s", dot: 4 },
+    { r: 480, speed: "70s", dot: 6 },
+    { r: 630, speed: "96s", dot: 4 },
+  ];
   return (
-    <aside className="relative hidden overflow-hidden border-r border-line bg-surface lg:flex lg:flex-col lg:justify-between lg:p-12">
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
       <div
-        aria-hidden
-        className="pointer-events-none absolute -left-40 -top-40 size-[560px] rounded-full opacity-60 blur-3xl"
-        style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%)" }}
+        className="glow-pulse absolute left-1/2 top-1/2 size-[720px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
+        style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent), transparent 65%)" }}
       />
-      <Logo className="relative" />
-
-      <div className="relative flex flex-col gap-10">
-        <div className="flex flex-col gap-4">
-          <h2 className="max-w-md text-[44px] font-semibold leading-[1.05] tracking-[-0.03em]">
-            Écris une fois.
-            <br />
-            <span className="text-accent">Diffuse partout.</span>
-          </h2>
-          <p className="max-w-sm text-[15px] leading-relaxed text-sub">
-            Programme tes publications sur tous tes réseaux depuis un seul calendrier, seul ou en équipe.
-          </p>
-        </div>
-
-        {/* Aperçu : un post programmé et les jours de la semaine */}
-        <div aria-hidden className="flex max-w-md flex-col gap-3">
-          <div className="flex gap-2">
-            {["L", "M", "M", "J", "V"].map((d, i) => (
-              <div key={i} className="flex h-24 flex-1 flex-col gap-1.5 rounded-2xl border border-line bg-bg p-2">
-                <span className={i === 2 ? "grid size-6 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white" : "grid size-6 place-items-center text-[11px] font-medium text-sub"}>
-                  {d}
-                </span>
-                {(i === 0 || i === 2 || i === 3) && <span className="h-2 rounded-full bg-accent/60" style={{ width: `${70 - i * 8}%` }} />}
-                {(i === 2 || i === 4) && <span className="h-2 w-2/3 rounded-full bg-line" />}
-              </div>
-            ))}
-          </div>
-          <div className="flex items-center gap-3 rounded-2xl border border-line bg-bg p-3.5 shadow-card">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent font-semibold text-white">C</span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">Nouveau post programmé</p>
-              <p className="text-xs text-sub">Mercredi · 18:30 · 4 réseaux</p>
-            </div>
-            <span className="flex -space-x-1.5">
-              {NETWORKS.slice(0, 4).map((n) => (
-                <span key={n} className="rounded-full ring-2 ring-bg">
-                  <ProviderDot provider={n} size={24} />
-                </span>
-              ))}
-            </span>
-          </div>
-        </div>
-
-        <ul className="flex max-w-md flex-col gap-4">
-          {POINTS.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="flex items-start gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
-                <Icon className="size-[18px]" />
-              </span>
-              <div className="leading-snug">
-                <p className="text-sm font-medium">{title}</p>
-                <p className="text-[13px] text-sub">{text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="relative flex flex-col gap-3">
-        <p className="text-xs font-medium text-faint">Publie sur</p>
-        <div className="flex flex-wrap gap-2">
-          {NETWORKS.map((n) => (
-            <ProviderDot key={n} provider={n} size={30} />
-          ))}
-        </div>
-      </div>
-    </aside>
+      <svg viewBox="-700 -700 1400 1400" className="absolute left-1/2 top-1/2 size-[1400px] -translate-x-1/2 -translate-y-1/2">
+        {rings.map((ring, i) => (
+          <g key={ring.r}>
+            <circle r={ring.r} fill="none" stroke="var(--faint)" strokeWidth="1" opacity={0.5 - i * 0.08} />
+            <g className="orbit-slow" style={{ "--orbit-speed": ring.speed, animationDirection: i % 2 ? "reverse" : "normal" } as React.CSSProperties}>
+              <circle cx={ring.r} cy="0" r={ring.dot} fill="var(--accent)" opacity={0.95 - i * 0.15} />
+              <circle cx={-ring.r * 0.6} cy={ring.r * 0.8} r={ring.dot * 0.6} fill="var(--faint)" />
+            </g>
+          </g>
+        ))}
+      </svg>
+      {/* Fondu vers les bords pour que le décor ne gêne pas la lecture */}
+      <div className="absolute inset-0" style={{ background: "radial-gradient(circle at center, transparent 42%, var(--bg) 92%)" }} />
+    </div>
   );
+}
+
+function Field({
+  icon: Icon,
+  label,
+  trailing,
+  hint,
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement> & {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  trailing?: React.ReactNode;
+  hint?: React.ReactNode;
+}) {
+  return (
+    <label className="flex flex-col gap-2">
+      <span className="text-[13px] font-medium text-sub">{label}</span>
+      <span className="group flex h-[52px] items-center gap-3 rounded-2xl border border-line bg-bg/70 px-4 transition focus-within:border-accent focus-within:bg-bg focus-within:ring-4 focus-within:ring-accent/15">
+        <Icon className="size-[18px] shrink-0 text-faint transition group-focus-within:text-accent" />
+        <input
+          {...props}
+          className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint focus-visible:outline-none"
+        />
+        {trailing}
+      </span>
+      {hint}
+    </label>
+  );
+}
+
+const STRENGTH = [
+  { label: "Trop court", color: "var(--bad)" },
+  { label: "Faible", color: "var(--bad)" },
+  { label: "Correct", color: "var(--warn)" },
+  { label: "Bon", color: "var(--ok)" },
+  { label: "Solide", color: "var(--ok)" },
+];
+
+function strength(password: string) {
+  if (password.length < 8) return 0;
+  let score = 1;
+  if (password.length >= 12) score++;
+  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score++;
+  if (/\d/.test(password) && /[^\p{L}\d]/u.test(password)) score++;
+  return score;
 }
 
 export function AuthForm({
@@ -118,90 +107,137 @@ export function AuthForm({
   firstRun?: boolean;
   initialError?: string;
 }) {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(initialError ?? null);
   const signup = mode === "register";
+  const level = strength(password);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    // En cas de succès l'action redirige : on ne revient ici que sur une erreur.
+    // Le logo animé tourne d'abord 1,2 s, puis on envoie la demande : dès que la session est ouverte,
+    // Next recharge la page et redirige aussitôt, donc attendre après coup ne laisserait rien voir.
+    await new Promise((r) => setTimeout(r, 1200));
     const result = signup ? await register({ name, email, password, invite }) : await login({ email, password });
-    setBusy(false);
-    if (result && !result.ok) setError(result.error);
+    if (!result.ok) {
+      setError(result.error);
+      setBusy(false);
+      return;
+    }
+    // L'écran de chargement reste affiché jusqu'à l'arrivée dans l'app.
+    router.replace("/calendar");
   }
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-      <BrandPanel />
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-10">
+      <Orbits />
 
-      <main className="flex flex-col px-6 py-8 sm:px-10">
-        <Logo className="lg:hidden" />
+      {/* Chargement : le logo prend tout l'écran */}
+      {busy && (
+        <div className="animate-fade fixed inset-0 z-50 grid place-items-center bg-bg/85 backdrop-blur-md">
+          <LogoLoader size={96} label={signup ? "Création de ton espace…" : "Connexion…"} />
+        </div>
+      )}
 
-        <div className="m-auto flex w-full max-w-[400px] flex-col gap-7 py-10">
+      <main className="rise-in relative flex w-full max-w-[440px] flex-col items-center gap-8">
+        <div className="flex flex-col items-center gap-5 text-center">
+          <span className="grid size-16 place-items-center rounded-[22px] border border-line bg-surface shadow-card">
+            <LogoMark size={38} />
+          </span>
           <div>
-            <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.02em]">
+            <h1 className="text-[34px] font-semibold leading-[1.1] tracking-[-0.03em]">
               {signup ? (firstRun ? "Crée ton espace" : "Rejoins l'équipe") : "Content de te revoir"}
             </h1>
-            <p className="pt-2 text-[15px] text-sub">
+            <p className="mx-auto max-w-[340px] pt-2.5 text-[15px] leading-relaxed text-sub">
               {signup
                 ? firstRun
-                  ? "Ce premier compte sera le propriétaire de l'espace."
-                  : "Tu as été invité : crée ton compte pour y accéder."
-                : "Connecte-toi pour retrouver ton calendrier."}
+                  ? "Un seul calendrier pour tous tes réseaux. Ce premier compte sera le propriétaire de l'espace."
+                  : "Tu as été invité sur castix. Crée ton compte pour accéder à l'espace."
+                : "Connecte-toi pour retrouver ton calendrier et tes publications."}
             </p>
           </div>
+        </div>
 
+        <div className="w-full rounded-[32px] border border-line bg-surface/85 p-7 shadow-card backdrop-blur-xl sm:p-8">
           <a
             href={`/api/auth/google/start${invite ? `?invite=${encodeURIComponent(invite)}` : ""}`}
-            className="flex h-12 items-center justify-center gap-3 rounded-2xl border border-[#dadce0] bg-white text-[15px] font-medium text-[#1f1f1f] transition hover:bg-[#f7f8f8]"
+            className="flex h-[52px] items-center justify-center gap-3 rounded-2xl border border-[#dadce0] bg-white text-[15px] font-medium text-[#1f1f1f] transition hover:bg-[#f1f3f4] active:scale-[0.99]"
           >
             <GoogleMark />
             Continuer avec Google
           </a>
 
-          <div className="flex items-center gap-4 text-xs font-medium text-faint">
+          <div className="flex items-center gap-4 py-6 text-xs font-medium text-faint">
             <span className="h-px flex-1 bg-line" />
-            ou avec ton e-mail
+            ou
             <span className="h-px flex-1 bg-line" />
           </div>
 
           <form onSubmit={submit} className="flex flex-col gap-4">
             {signup && (
-              <label className="flex flex-col gap-1.5 text-sm font-medium">
-                Nom
-                <input required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="Ton nom" className={FIELD} />
-              </label>
+              <Field
+                icon={User}
+                label="Nom"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
+                placeholder="Comment on t'appelle ?"
+              />
             )}
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Adresse e-mail
-              <input
-                required
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-                placeholder="toi@exemple.com"
-                className={FIELD}
-              />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Mot de passe
-              <input
-                required
-                type="password"
-                minLength={signup ? 8 : undefined}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete={signup ? "new-password" : "current-password"}
-                placeholder={signup ? "8 caractères minimum" : "Ton mot de passe"}
-                className={FIELD}
-              />
-            </label>
+            <Field
+              icon={Mail}
+              label="Adresse e-mail"
+              required
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              placeholder="toi@exemple.com"
+            />
+            <Field
+              icon={Lock}
+              label="Mot de passe"
+              required
+              type={show ? "text" : "password"}
+              minLength={signup ? 8 : undefined}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={signup ? "new-password" : "current-password"}
+              placeholder={signup ? "8 caractères minimum" : "Ton mot de passe"}
+              trailing={
+                <button
+                  type="button"
+                  onClick={() => setShow((s) => !s)}
+                  aria-label={show ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                  className="grid size-8 shrink-0 place-items-center rounded-full text-faint transition hover:bg-muted hover:text-fg"
+                >
+                  {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+                </button>
+              }
+              hint={
+                signup && password ? (
+                  <span className="flex items-center gap-3">
+                    <span className="flex flex-1 gap-1">
+                      {[1, 2, 3, 4].map((i) => (
+                        <span
+                          key={i}
+                          className="h-1 flex-1 rounded-full transition-colors"
+                          style={{ background: i <= level ? STRENGTH[level].color : "var(--line)" }}
+                        />
+                      ))}
+                    </span>
+                    <span className="w-20 text-right text-xs text-sub">{STRENGTH[level].label}</span>
+                  </span>
+                ) : null
+              }
+            />
 
             {error && (
               <p role="alert" className="flex items-start gap-2.5 rounded-2xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
@@ -210,29 +246,43 @@ export function AuthForm({
               </p>
             )}
 
-            <Button type="submit" variant="primary" disabled={busy} className="mt-1 h-12 rounded-2xl text-[15px]">
-              {busy && <LoaderCircle className="size-4 animate-spin" />}
-              {signup ? "Créer mon compte" : "Se connecter"}
-            </Button>
-          </form>
-
-          {!firstRun && (
-            <p className="text-center text-sm text-sub">
-              {signup ? (
-                <>
-                  Déjà un compte ?{" "}
-                  <Link href="/login" className="font-medium text-fg hover:underline">
-                    Se connecter
-                  </Link>
-                </>
-              ) : (
-                "Pas encore de compte ? Demande un lien d'invitation à un administrateur."
+            <button
+              type="submit"
+              disabled={busy}
+              className={cn(
+                "group mt-2 flex h-[52px] items-center justify-center gap-2 rounded-2xl bg-accent text-[15px] font-semibold text-white transition",
+                "hover:brightness-110 active:scale-[0.99] disabled:opacity-60",
               )}
-            </p>
-          )}
+            >
+              {signup ? "Créer mon compte" : "Se connecter"}
+              <ArrowRight className="size-[18px] transition-transform group-hover:translate-x-0.5" />
+            </button>
+          </form>
         </div>
 
-        <p className="text-center text-xs text-faint">Tes identifiants de réseaux sont chiffrés et ne quittent pas ton serveur.</p>
+        {!firstRun && (
+          <p className="text-center text-sm text-sub">
+            {signup ? (
+              <>
+                Déjà un compte ?{" "}
+                <Link href="/login" className="font-medium text-fg underline-offset-4 hover:underline">
+                  Se connecter
+                </Link>
+              </>
+            ) : (
+              "Pas encore de compte ? Demande un lien d'invitation à un administrateur."
+            )}
+          </p>
+        )}
+
+        <div className="flex flex-col items-center gap-3 pt-2">
+          <p className="text-xs font-medium text-faint">Publie sur</p>
+          <div className="flex flex-wrap justify-center gap-4 text-faint">
+            {NETWORKS.map((n) => (
+              <ProviderLogo key={n} provider={n} size={18} />
+            ))}
+          </div>
+        </div>
       </main>
     </div>
   );
