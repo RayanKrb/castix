@@ -276,7 +276,7 @@ function OAuthDialog({ provider, configured, onClose }: { provider: ProviderMeta
                   variant="soft"
                   size="sm"
                   onClick={() => {
-                    void navigator.clipboard.writeText(callback);
+                    void navigator.clipboard.writeText(callback).catch(() => null);
                     setCopied(true);
                     setTimeout(() => setCopied(false), 1500);
                   }}

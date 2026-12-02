@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 // Appliqué avant le premier rendu pour éviter le flash de thème.
-const themeScript = `try{var t=localStorage.getItem("castix-theme")||"dark";document.documentElement.dataset.theme=t}catch(e){}`;
+const themeScript = `try{var t=localStorage.getItem("castix-theme");if(!/^(dark|midnight|forest|aurora|light|sand)$/.test(t))t="dark";document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

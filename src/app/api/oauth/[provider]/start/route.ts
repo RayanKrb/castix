@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { appOrigin, getClient } from "@/lib/apps";
+import { deny } from "@/lib/auth";
 import { getProvider } from "@/lib/providers";
 
 const OAUTH_COOKIE = "castix_oauth";
@@ -9,6 +10,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ provider: strin
   const { provider: id } = await ctx.params;
   const origin = appOrigin(req);
   const back = (error: string) => NextResponse.redirect(`${origin}/channels?error=${encodeURIComponent(error)}`);
+
+  const denied = await deny("ADMIN");
+  if (denied) return back(denied.error);
 
   let oauth;
   try {

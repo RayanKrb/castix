@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { appOrigin, getClient } from "@/lib/apps";
+import { deny } from "@/lib/auth";
 import { upsertChannel } from "@/lib/channels";
 import { getProvider } from "@/lib/providers";
 import { providerMeta } from "@/lib/providers/meta";
@@ -34,6 +35,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ provider: strin
   } catch {}
 
   const name = providerMeta(id).name;
+  const denied = await deny("ADMIN");
+  if (denied) return fail(denied.error);
   if (params.get("error")) return fail(`Connexion à ${name} annulée.`);
   const code = params.get("code");
   const state = params.get("state");

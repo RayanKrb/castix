@@ -3,7 +3,7 @@
 import { Check, TriangleAlert } from "lucide-react";
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { Result } from "@/lib/actions";
-import type { ChannelDTO, CustomerDTO, MediaDTO, PostDTO, PostSettings, SetDTO, SignatureDTO, TagDTO } from "@/lib/types";
+import type { ChannelDTO, CustomerDTO, MediaDTO, PostDTO, PostSettings, SetDTO, SignatureDTO, TagDTO, UserDTO } from "@/lib/types";
 import { Composer } from "./composer";
 import { cn } from "./ui";
 
@@ -17,6 +17,7 @@ export type ComposerInit = {
 type Toast = { id: number; text: string; warn: boolean };
 
 type App = {
+  me: UserDTO;
   channels: ChannelDTO[];
   signatures: SignatureDTO[];
   sets: SetDTO[];
@@ -37,6 +38,7 @@ export function useApp() {
 }
 
 export function AppProvider({
+  me,
   channels,
   signatures,
   sets,
@@ -44,6 +46,7 @@ export function AppProvider({
   customers,
   children,
 }: {
+  me: UserDTO;
   channels: ChannelDTO[];
   signatures: SignatureDTO[];
   sets: SetDTO[];
@@ -73,8 +76,8 @@ export function AppProvider({
   const openComposer = useCallback((init: ComposerInit = {}) => setComposer({ key: ++seq.current, init }), []);
 
   const app = useMemo(
-    () => ({ channels, signatures, sets, tags, customers, openComposer, toast, report }),
-    [channels, signatures, sets, tags, customers, openComposer, toast, report],
+    () => ({ me, channels, signatures, sets, tags, customers, openComposer, toast, report }),
+    [me, channels, signatures, sets, tags, customers, openComposer, toast, report],
   );
 
   return (

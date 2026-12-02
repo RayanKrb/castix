@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { savePost } from "@/lib/actions";
 import { requireApiKey } from "@/lib/api-auth";
+import { runAsApi } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { listPosts } from "@/lib/queries";
 
@@ -33,7 +34,8 @@ export async function POST(req: Request) {
   const media = await db.media.findMany({ where: { id: { in: mediaIds } } });
   if (media.length !== mediaIds.length) return NextResponse.json({ error: "Média inconnu." }, { status: 400 });
 
-  const result = await savePost({
+  const result = await runAsApi(() =>
+    savePost({
     content: typeof body.content === "string" ? body.content : "",
     channelIds: Array.isArray(body.integrations) ? body.integrations : [],
     media: mediaIds.map((id) => media.find((m) => m.id === id)!),
@@ -42,7 +44,8 @@ export async function POST(req: Request) {
     settings: typeof body.settings === "object" && body.settings ? body.settings : {},
     scheduledAt: typeof body.date === "string" ? body.date : null,
     mode,
-  });
+    }),
+  );
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 422 });
   return NextResponse.json({ id: result.id, message: result.notice ?? null, warning: !!result.warn }, { status: 201 });
 }

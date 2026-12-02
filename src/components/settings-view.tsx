@@ -11,7 +11,7 @@ import { Button, ChannelAvatar, cn } from "./ui";
 const INPUT =
   "h-10 rounded-full border border-line bg-bg px-4 text-sm outline-none transition placeholder:text-faint focus:border-faint";
 
-export function SettingsView({ children }: { children?: React.ReactNode }) {
+export function SettingsView({ top, children }: { top?: React.ReactNode; children?: React.ReactNode }) {
   const { channels, signatures, sets, tags, report } = useApp();
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -39,8 +39,10 @@ export function SettingsView({ children }: { children?: React.ReactNode }) {
     <div className="mx-auto flex max-w-[920px] flex-col gap-10">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Réglages</h1>
-        <p className="text-sm text-sub">Ce qui t'évite de refaire les mêmes gestes à chaque post.</p>
+        <p className="text-sm text-sub">Ton compte, ton équipe et ce qui t'évite de refaire les mêmes gestes.</p>
       </div>
+
+      {top}
 
       {/* Signatures */}
       <section className="flex flex-col gap-3">

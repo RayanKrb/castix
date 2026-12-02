@@ -90,3 +90,23 @@ export function parseSettings(json: string): PostSettings {
     return {};
   }
 }
+
+export type Role = "OWNER" | "ADMIN" | "MEMBER" | "VIEWER";
+
+export type UserDTO = { id: string; name: string; email: string; role: Role };
+
+export type InviteDTO = { id: string; token: string; role: Role };
+
+export const ROLE_LABELS: Record<Role, string> = {
+  OWNER: "Propriétaire",
+  ADMIN: "Administrateur",
+  MEMBER: "Membre",
+  VIEWER: "Lecteur",
+};
+
+export const ROLE_HELP: Record<Role, string> = {
+  OWNER: "Tous les droits, y compris gérer les autres propriétaires.",
+  ADMIN: "Gère les canaux, l'équipe et les réglages, en plus des posts.",
+  MEMBER: "Écrit, programme et publie des posts ; gère la médiathèque.",
+  VIEWER: "Consulte le calendrier et les publications, sans rien modifier.",
+};

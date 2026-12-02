@@ -59,7 +59,7 @@ export function DeveloperSettings({ hasApiKey, webhooks }: { hasApiKey: boolean;
                 variant="soft"
                 size="sm"
                 onClick={() => {
-                  void navigator.clipboard.writeText(key);
+                  void navigator.clipboard.writeText(key).catch(() => null);
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1500);
                 }}

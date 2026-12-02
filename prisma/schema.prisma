@@ -125,3 +125,29 @@ model Setting {
   key   String @id
   value String
 }
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String // scrypt : sel:empreinte
+  role         String    @default("MEMBER") // OWNER | ADMIN | MEMBER | VIEWER
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
+}
+
+model Session {
+  id        String   @id // empreinte SHA-256 du jeton ; le jeton lui-même n'est que dans le cookie
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Invite {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  role      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}

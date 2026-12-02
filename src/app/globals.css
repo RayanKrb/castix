@@ -23,7 +23,10 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.12);
 }
 
-[data-theme="dark"] {
+[data-theme="dark"],
+[data-theme="midnight"],
+[data-theme="forest"],
+[data-theme="aurora"] {
   color-scheme: dark;
   --bg: #181818;
   --surface: #212121;
@@ -43,6 +46,56 @@
   --info: #7aa7ff;
   --info-soft: #1b2947;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+}
+
+/* Thèmes sombres : mêmes couleurs d'état que « Nuit », seules les surfaces et l'accent changent. */
+[data-theme="midnight"] {
+  --bg: #0d1117;
+  --surface: #151b24;
+  --muted: #1e2632;
+  --line: #2b3442;
+  --fg: #e8edf5;
+  --sub: #94a1b5;
+  --faint: #5c6779;
+  --accent: #4cc2ff;
+  --accent-soft: #12303f;
+}
+
+[data-theme="forest"] {
+  --bg: #101612;
+  --surface: #17201a;
+  --muted: #202b24;
+  --line: #2e3b32;
+  --fg: #eef4ee;
+  --sub: #9bab9f;
+  --faint: #617066;
+  --accent: #2fd08f;
+  --accent-soft: #143024;
+}
+
+[data-theme="aurora"] {
+  --bg: #15121c;
+  --surface: #1d1927;
+  --muted: #282234;
+  --line: #372f47;
+  --fg: #f3effa;
+  --sub: #a89fba;
+  --faint: #6d6480;
+  --accent: #a78bfa;
+  --accent-soft: #2a2145;
+}
+
+/* Thème clair chaud. */
+[data-theme="sand"] {
+  --bg: #f6f1e8;
+  --surface: #fffdf8;
+  --muted: #efe8db;
+  --line: #e2d9c8;
+  --fg: #2a241b;
+  --sub: #7a6f5f;
+  --faint: #a89e8d;
+  --accent: #4f7a3a;
+  --accent-soft: #e6eeda;
 }
 
 @theme inline {

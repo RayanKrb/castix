@@ -1,8 +1,10 @@
 "use client";
 
-import { CalendarDays, Images, LayoutList, Moon, PenLine, Plus, Radio, Settings2, Sun } from "lucide-react";
+import { CalendarDays, Images, LayoutList, LogOut, Palette, PenLine, Plus, Radio, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { logout } from "@/lib/auth-actions";
+import { ROLE_LABELS } from "@/lib/types";
 import { useApp } from "./app-context";
 import { Button, ChannelAvatar, Logo, cn } from "./ui";
 
@@ -14,32 +16,15 @@ const NAV = [
   { href: "/settings", label: "Réglages", icon: Settings2 },
 ];
 
-function toggleTheme() {
-  const root = document.documentElement;
-  const next = root.dataset.theme === "dark" ? "light" : "dark";
-  root.dataset.theme = next;
-  try {
-    localStorage.setItem("castix-theme", next);
-  } catch {}
-}
-
-function ThemeButton() {
-  return (
-    <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Changer de thème">
-      <Sun className="hidden size-[18px] dark:block" />
-      <Moon className="size-[18px] dark:hidden" />
-    </Button>
-  );
-}
-
 export function Sidebar() {
   const pathname = usePathname();
-  const { channels, openComposer } = useApp();
+  const { channels, me, openComposer } = useApp();
+  const canWrite = me.role !== "VIEWER";
 
   return (
     <>
       {/* Mobile */}
-      <header className="sticky top-0 z-30 flex items-center gap-1 border-b border-line bg-surface/90 px-3 py-2 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-30 flex items-center gap-0.5 border-b border-line bg-surface/90 px-3 py-2 backdrop-blur md:hidden">
         <Logo className="mr-auto" />
         {NAV.map(({ href, label, icon: Icon }) => (
           <Link
@@ -54,10 +39,11 @@ export function Sidebar() {
             <Icon className="size-[18px]" />
           </Link>
         ))}
-        <ThemeButton />
-        <Button variant="primary" size="icon" onClick={() => openComposer()} aria-label="Nouveau post">
-          <Plus className="size-5" />
-        </Button>
+        {canWrite && (
+          <Button variant="primary" size="icon" onClick={() => openComposer()} aria-label="Nouveau post">
+            <Plus className="size-5" />
+          </Button>
+        )}
       </header>
 
       {/* Bureau */}
@@ -66,10 +52,12 @@ export function Sidebar() {
           <Logo />
         </Link>
 
-        <Button variant="primary" className="mb-4 h-11 w-full justify-start px-4" onClick={() => openComposer()}>
-          <PenLine className="size-[17px]" />
-          Nouveau post
-        </Button>
+        {canWrite && (
+          <Button variant="primary" className="mb-4 h-11 w-full justify-start px-4" onClick={() => openComposer()}>
+            <PenLine className="size-[17px]" />
+            Nouveau post
+          </Button>
+        )}
 
         <nav className="flex flex-col gap-0.5">
           {NAV.map(({ href, label, icon: Icon }) => {
@@ -97,7 +85,10 @@ export function Sidebar() {
               <Link
                 key={c.id}
                 href="/channels"
-                className="flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-sm transition hover:bg-muted/60"
+                className={cn(
+                  "flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-sm transition hover:bg-muted/60",
+                  c.disabled && "opacity-50",
+                )}
               >
                 <ChannelAvatar channel={c} size={26} />
                 <span className="truncate">{c.name}</span>
@@ -115,8 +106,28 @@ export function Sidebar() {
           </div>
         </div>
 
-        <div className="flex justify-end pt-3">
-          <ThemeButton />
+        {/* Compte */}
+        <div className="flex items-center gap-2.5 border-t border-line pt-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold uppercase text-white">
+            {me.name.slice(0, 1)}
+          </span>
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="truncate text-sm font-medium">{me.name}</p>
+            <p className="truncate text-xs text-sub">{ROLE_LABELS[me.role]}</p>
+          </div>
+          <Link
+            href="/settings#apparence"
+            aria-label="Changer de thème"
+            title="Thèmes"
+            className="grid size-8 place-items-center rounded-full text-sub transition hover:bg-muted hover:text-fg"
+          >
+            <Palette className="size-4" />
+          </Link>
+          <form action={logout}>
+            <Button type="submit" variant="ghost" size="icon" className="size-8" aria-label="Se déconnecter" title="Se déconnecter">
+              <LogOut className="size-4" />
+            </Button>
+          </form>
         </div>
       </aside>
     </>

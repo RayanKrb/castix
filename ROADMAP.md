@@ -61,15 +61,14 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 
 | Fonction Postiz | Castix | Notes |
 | --- | --- | --- |
-| Comptes, connexion, organisations | ⬜ | Castix est mono-utilisateur en local pour l'instant. |
-| Équipe, rôles, invitations | ⬜ | |
+| Comptes, connexion | ✅ | Page de connexion, sessions, premier compte propriétaire. Une seule organisation pour l'instant. |
+| Équipe, rôles, invitations | ✅ | Propriétaire, administrateur, membre, lecteur ; invitation par lien. |
 | Notifications par e-mail | ⬜ | |
 | Analytics par canal | ⬜ | |
 
 ## Ordre proposé
 
-1. Comptes, équipes, rôles (avant toute mise en ligne).
-2. Analytics, plugs, RSS.
-3. IA (texte, images), agent et MCP.
-4. Réseaux restants (Threads, Pinterest, Reddit, etc.).
-5. Finitions : délais et médias dans les fils, liens courts, lien d'invitation client.
+1. Analytics, plugs, RSS.
+2. IA (texte, images), agent et MCP.
+3. Réseaux restants (Threads, Pinterest, Reddit, etc.).
+4. Finitions : plusieurs organisations, e-mails, délais et médias dans les fils, liens courts, lien d'invitation client.

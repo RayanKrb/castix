@@ -26,6 +26,8 @@ npm run dev               # http://localhost:4100
 - **Validation** : lien d'aperçu public d'un post, avec commentaires, sans compte.
 - **API publique et webhooks** : clé d'API et adresses à prévenir, dans Réglages.
 - **Publication** : brouillon, programmation, envoi immédiat, reprise des échecs canal par canal.
+- **Comptes et équipe** : connexion, quatre rôles, invitations par lien. Le premier compte créé devient propriétaire.
+- **Thèmes** : six thèmes (Nuit, Minuit, Forêt, Aurore, Clair, Sable).
 - Identifiants et clés chiffrés en AES-256-GCM.
 
 Instagram et TikTok exigent que Castix soit joignable en https : renseigner `APP_URL`.

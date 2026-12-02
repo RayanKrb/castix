@@ -7,6 +7,7 @@ import { db } from "./db";
 import { randomBytes } from "node:crypto";
 import { unlink } from "node:fs/promises";
 import { API_KEY_SETTING, hashKey } from "./api-auth";
+import { deny } from "./auth";
 import { MAX_MEDIA, isSafeMediaId, isVideo, mediaPath } from "./media";
 import { listMedia } from "./queries";
 import { getProvider } from "./providers";
@@ -26,6 +27,8 @@ const refresh = () => revalidatePath("/", "layout");
 // ───────── Canaux ─────────
 
 export async function connectChannel(providerId: string, fields: Record<string, string>): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
   try {
     const provider = getProvider(providerId);
     if (!provider.connect) return fail("Ce réseau se connecte par autorisation, pas par identifiants.");
@@ -42,6 +45,8 @@ export async function connectChannel(providerId: string, fields: Record<string, 
 
 /** Enregistre les clés de l'application développeur d'un réseau OAuth. */
 export async function saveProviderApp(providerId: string, clientId: string, clientSecret: string): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
   const meta = providerMeta(providerId);
   if (!meta.oauth) return fail("Ce réseau n'utilise pas de clés d'application.");
   const id = (clientId ?? "").trim();
@@ -53,6 +58,8 @@ export async function saveProviderApp(providerId: string, clientId: string, clie
 }
 
 export async function deleteChannel(id: string): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
   await db.channel.delete({ where: { id } }).catch(() => null);
   refresh();
   return { ok: true, notice: "Canal déconnecté." };
@@ -95,6 +102,8 @@ function summarize(result: Awaited<ReturnType<typeof publishPost>>): Result {
 }
 
 export async function savePost(input: SavePostInput): Promise<Result> {
+  const denied = await deny("MEMBER");
+  if (denied) return denied;
   const content = (input.content ?? "").trim();
   const media = (input.media ?? []).filter((m) => isSafeMediaId(m.id)).slice(0, MAX_MEDIA);
   const settings = parseSettings(JSON.stringify(input.settings ?? {}));
@@ -178,6 +187,8 @@ export async function savePost(input: SavePostInput): Promise<Result> {
 }
 
 export async function retryPost(id: string): Promise<Result> {
+  const denied = await deny("MEMBER");
+  if (denied) return denied;
   const claimed = await db.post.updateMany({
     where: { id, status: { in: ["FAILED", "PARTIAL"] } },
     data: { status: "PUBLISHING" },
@@ -189,6 +200,8 @@ export async function retryPost(id: string): Promise<Result> {
 }
 
 export async function reschedulePost(id: string, iso: string): Promise<Result> {
+  const denied = await deny("MEMBER");
+  if (denied) return denied;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return fail("Date invalide.");
   if (date.getTime() < Date.now() - 60_000) return fail("Impossible de programmer dans le passé.");
@@ -202,6 +215,8 @@ export async function reschedulePost(id: string, iso: string): Promise<Result> {
 }
 
 export async function deletePost(id: string): Promise<Result> {
+  const denied = await deny("MEMBER");
+  if (denied) return denied;
   const deleted = await db.post.deleteMany({ where: { id, status: { not: "PUBLISHING" } } });
   if (deleted.count === 0) return fail("Publication en cours, réessaie dans un instant.");
   refresh();
@@ -211,10 +226,13 @@ export async function deletePost(id: string): Promise<Result> {
 // ───────── Médiathèque ─────────
 
 export async function fetchMedia(): Promise<MediaDTO[]> {
+  if (await deny("VIEWER")) return [];
   return listMedia();
 }
 
 export async function deleteMedia(id: string): Promise<Result> {
+  const denied = await deny("MEMBER");
+  if (denied) return denied;
   if (!isSafeMediaId(id)) return fail("Média introuvable.");
   const used = await db.post.count({
     where: { media: { contains: id }, status: { in: ["DRAFT", "SCHEDULED", "PUBLISHING"] } },
@@ -231,6 +249,8 @@ export async function deleteMedia(id: string): Promise<Result> {
 // ───────── Signatures et sets ─────────
 
 export async function saveSignature(input: { id?: string; name: string; content: string; isDefault: boolean }): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
   const name = (input.name ?? "").trim().slice(0, 60);
   const content = (input.content ?? "").trim().slice(0, 2000);
   if (!name || !content) return fail("Donne un nom et un contenu à la signature.");
@@ -243,12 +263,16 @@ export async function saveSignature(input: { id?: string; name: string; content:
 }
 
 export async function deleteSignature(id: string): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
   await db.signature.deleteMany({ where: { id } });
   refresh();
   return { ok: true, notice: "Signature supprimée." };
 }
 
 export async function saveSet(input: { id?: string; name: string; channelIds: string[] }): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
   const name = (input.name ?? "").trim().slice(0, 60);
   const ids = [...new Set(input.channelIds ?? [])];
   if (!name) return fail("Donne un nom au set.");
@@ -261,6 +285,8 @@ export async function saveSet(input: { id?: string; name: string; channelIds: st
 }
 
 export async function deleteSet(id: string): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
   await db.channelSet.deleteMany({ where: { id } });
   refresh();
   return { ok: true, notice: "Set supprimé." };
@@ -271,6 +297,8 @@ export async function deleteSet(id: string): Promise<Result> {
 const TAG_COLORS = ["#5b8cff", "#1fc48c", "#f0b429", "#ff5c9a", "#8b7cff", "#22d3ee", "#ff6b70", "#c8f53c"];
 
 export async function createTag(rawName: string): Promise<Result> {
+  const denied = await deny("MEMBER");
+  if (denied) return denied;
   const name = (rawName ?? "").trim().slice(0, 24);
   if (!name) return fail("Donne un nom au tag.");
   const existing = await db.tag.findUnique({ where: { name } });
@@ -282,6 +310,8 @@ export async function createTag(rawName: string): Promise<Result> {
 }
 
 export async function deleteTag(id: string): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
   await db.tag.deleteMany({ where: { id } });
   refresh();
   return { ok: true, notice: "Tag supprimé." };
@@ -293,6 +323,8 @@ export async function updateChannel(
   id: string,
   input: { disabled: boolean; slots: string[]; customer: string },
 ): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
   const slots = [...new Set((input.slots ?? []).filter((s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s)))].sort().slice(0, 24);
   const name = (input.customer ?? "").trim().slice(0, 40);
   const customer = name
@@ -313,6 +345,8 @@ export async function updateChannel(
 
 /** Crée (ou retrouve) le jeton du lien d'aperçu public d'un post. */
 export async function sharePost(id: string): Promise<Result> {
+  const denied = await deny("MEMBER");
+  if (denied) return denied;
   const post = await db.post.findUnique({ where: { id }, select: { previewToken: true } });
   if (!post) return fail("Post introuvable.");
   const token = post.previewToken ?? randomBytes(18).toString("base64url");
@@ -338,6 +372,8 @@ export async function addPreviewComment(token: string, rawAuthor: string, rawCon
 
 /** Génère une nouvelle clé d'API (l'ancienne cesse de fonctionner). Elle n'est montrée qu'une fois. */
 export async function generateApiKey(): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
   const key = `cx_${randomBytes(30).toString("base64url")}`;
   const value = hashKey(key);
   await db.setting.upsert({ where: { key: API_KEY_SETTING }, create: { key: API_KEY_SETTING, value }, update: { value } });
@@ -346,6 +382,8 @@ export async function generateApiKey(): Promise<Result> {
 }
 
 export async function addWebhook(rawUrl: string): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
   let url: URL;
   try {
     url = new URL((rawUrl ?? "").trim());
@@ -360,6 +398,8 @@ export async function addWebhook(rawUrl: string): Promise<Result> {
 }
 
 export async function deleteWebhook(id: string): Promise<Result> {
+  const denied = await deny("ADMIN");
+  if (denied) return denied;
   await db.webhook.deleteMany({ where: { id } });
   refresh();
   return { ok: true, notice: "Webhook supprimé." };
