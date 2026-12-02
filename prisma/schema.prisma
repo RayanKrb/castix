@@ -14,8 +14,20 @@ model Channel {
   handle      String
   avatar      String?
   credentials String // JSON chiffré (AES-256-GCM)
+  disabled    Boolean      @default(false) // conservé mais plus proposé pour publier
+  slots       String       @default("[]") // JSON : créneaux habituels, ex. ["09:00","18:30"]
+  customerId  String?
+  customer    Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
   createdAt   DateTime     @default(now())
   targets     PostTarget[]
+}
+
+// Groupe de canaux, en général un client.
+model Customer {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  createdAt DateTime  @default(now())
+  channels  Channel[]
 }
 
 model Post {
@@ -26,6 +38,8 @@ model Post {
   thread      String       @default("[]") // JSON : textes des parties suivantes du fil
   tags        String       @default("[]") // JSON : identifiants de tags
   repeatDays  Int? // post récurrent : intervalle en jours
+  previewToken String?      @unique // lien d'aperçu public (/p/<jeton>)
+  comments    PostComment[]
   status      String       @default("DRAFT") // DRAFT | SCHEDULED | PUBLISHING | PUBLISHED | PARTIAL | FAILED
   scheduledAt DateTime?
   publishedAt DateTime?
@@ -89,4 +103,25 @@ model Tag {
   name      String   @unique
   color     String
   createdAt DateTime @default(now())
+}
+
+// Commentaire laissé sur la page d'aperçu public d'un post.
+model PostComment {
+  id        String   @id @default(cuid())
+  postId    String
+  author    String
+  content   String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model Webhook {
+  id        String   @id @default(cuid())
+  url       String
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  key   String @id
+  value String
 }

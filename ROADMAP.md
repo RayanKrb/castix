@@ -11,9 +11,9 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 | --- | --- | --- |
 | Connexion des réseaux (OAuth ou identifiants) | 🟡 | 10 réseaux : YouTube, TikTok, Instagram, Facebook, X, LinkedIn, Bluesky, Mastodon, Discord, Telegram. Postiz en compte une trentaine. |
 | Clés d'application saisies dans l'interface | ✅ | Mieux que Postiz, qui passe par des variables d'environnement. |
-| Désactiver un canal sans le supprimer | ⬜ | |
-| Créneaux horaires par canal (time slots) | ⬜ | Alimentent la vue Jour et le « prochain créneau libre ». |
-| Groupes de canaux par client (customers) | ⬜ | Filtre du calendrier par client. |
+| Désactiver un canal sans le supprimer | ✅ | Canaux → Gérer. |
+| Créneaux horaires par canal (time slots) | ✅ | Alimentent la vue Jour. Manque le « prochain créneau libre ». |
+| Groupes de canaux par client (customers) | ✅ | Filtre du calendrier et sélection en un clic dans l'éditeur. |
 | Lien d'invitation pour qu'un client connecte ses comptes | ⬜ | |
 
 ## Écriture d'un post
@@ -38,12 +38,12 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 | Fonction Postiz | Castix | Notes |
 | --- | --- | --- |
 | Vues semaine et mois, glisser-déposer | ✅ | |
-| Vue Jour | ⬜ | Dépend des créneaux horaires. |
+| Vue Jour | ✅ | Une ligne par créneau. |
 | Brouillon, programmation, publication immédiate | ✅ | |
 | Reprise des échecs canal par canal | ✅ | |
 | Posts récurrents | ✅ | Tous les 1, 2, 7, 14 ou 30 jours. |
 | Déplacer un post déjà publié (republier ou non) | ⬜ | |
-| Lien d'aperçu public et commentaires d'approbation | ⬜ | |
+| Lien d'aperçu public et commentaires d'approbation | ✅ | Page /p/<jeton>, sans compte. |
 | Statistiques par post | ⬜ | |
 
 ## Automatisation
@@ -52,8 +52,8 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 | --- | --- | --- |
 | Plugs (republier ou commenter au-delà d'un seuil de likes) | ⬜ | |
 | Publication automatique depuis un flux RSS | ⬜ | |
-| Webhooks | ⬜ | |
-| API publique | ⬜ | |
+| Webhooks | ✅ | Appelés à chaque publication. |
+| API publique | ✅ | Canaux, posts, envoi de médias, protégée par clé. |
 | Agent IA, serveur MCP, CLI | ⬜ | |
 | Découpage vidéo par IA (clipping) | ⬜ | |
 
@@ -68,9 +68,8 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 
 ## Ordre proposé
 
-1. Créneaux horaires, vue Jour, groupes clients.
-2. Aperçu public et approbation, API publique, webhooks.
-3. Comptes, équipes, rôles (avant toute mise en ligne).
-4. Analytics, plugs, RSS.
-5. IA (texte, images), agent et MCP.
-6. Réseaux restants (Threads, Pinterest, Reddit, etc.).
+1. Comptes, équipes, rôles (avant toute mise en ligne).
+2. Analytics, plugs, RSS.
+3. IA (texte, images), agent et MCP.
+4. Réseaux restants (Threads, Pinterest, Reddit, etc.).
+5. Finitions : délais et médias dans les fils, liens courts, lien d'invitation client.

@@ -5,6 +5,7 @@ import { mediaPath, parseMedia } from "./media";
 import { getProvider } from "./providers";
 import { type Credentials, type Provider, ProviderError } from "./providers/types";
 import { parseList, parseSettings } from "./types";
+import { fireWebhooks } from "./webhooks";
 
 /** Renouvelle le jeton OAuth s'il expire dans les deux minutes, et enregistre le nouveau. */
 async function freshCredentials(provider: Provider, channel: { id: string; credentials: string }) {
@@ -76,5 +77,6 @@ export async function publishPost(postId: string) {
     where: { id: postId },
     data: { status, publishedAt: done > 0 ? (post.publishedAt ?? new Date()) : null },
   });
+  void fireWebhooks(postId, { status, targets }).catch(() => null);
   return { status, targets };
 }

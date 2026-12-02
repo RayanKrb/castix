@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { connectChannel, deleteChannel, saveProviderApp } from "@/lib/actions";
 import { PROVIDERS, type ProviderMeta, UPCOMING, providerMeta } from "@/lib/providers/meta";
+import type { ChannelDTO } from "@/lib/types";
 import { useApp } from "./app-context";
-import { Button, ChannelAvatar, CloseButton, Modal, ProviderDot, ProviderLogo } from "./ui";
+import { ManageChannelDialog } from "./manage-channel";
+import { Button, ChannelAvatar, CloseButton, Modal, ProviderDot, ProviderLogo, cn } from "./ui";
 
 const INPUT =
   "h-11 rounded-full border border-line bg-bg px-4 font-normal outline-none transition placeholder:text-faint focus:border-faint";
@@ -18,11 +20,12 @@ export function ChannelsView({
   configured: string[];
   flash: { connected?: string; error?: string };
 }) {
-  const { channels, report, toast } = useApp();
+  const { channels, customers, report, toast } = useApp();
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [connecting, setConnecting] = useState<ProviderMeta | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [managing, setManaging] = useState<ChannelDTO | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   // Retour d'une connexion OAuth : on affiche le résultat puis on nettoie l'adresse.
@@ -55,13 +58,29 @@ export function ChannelsView({
           <h2 className="text-xs font-medium text-sub">Connectés</h2>
           <ul className="grid gap-2 sm:grid-cols-2">
             {channels.map((c) => (
-              <li key={c.id} className="flex items-center gap-3 rounded-3xl border border-line bg-surface p-3.5">
+              <li
+                key={c.id}
+                className={cn("flex items-center gap-3 rounded-3xl border border-line bg-surface p-3.5", c.disabled && "opacity-60")}
+              >
                 <ChannelAvatar channel={c} size={44} />
                 <div className="min-w-0 flex-1 leading-tight">
                   <p className="truncate font-semibold">{c.name}</p>
                   <p className="truncate text-[13px] text-sub">
                     {providerMeta(c.provider).name} · {c.handle}
                   </p>
+                  {(c.disabled || c.customerId || c.slots.length > 0) && (
+                    <p className="flex flex-wrap gap-1 pt-1.5 text-xs">
+                      {c.disabled && <span className="rounded-full bg-warn-soft px-2 py-0.5 font-medium text-warn">Désactivé</span>}
+                      {c.customerId && (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-sub">
+                          {customers.find((x) => x.id === c.customerId)?.name}
+                        </span>
+                      )}
+                      {c.slots.length > 0 && (
+                        <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-sub">{c.slots.join(" · ")}</span>
+                      )}
+                    </p>
+                  )}
                 </div>
                 {confirm === c.id ? (
                   <div className="flex gap-1">
@@ -74,9 +93,14 @@ export function ChannelsView({
                     </Button>
                   </div>
                 ) : (
-                  <Button variant="ghost" size="sm" onClick={() => setConfirm(c.id)}>
-                    Déconnecter
-                  </Button>
+                  <div className="flex gap-0.5">
+                    <Button variant="soft" size="sm" onClick={() => setManaging(c)}>
+                      Gérer
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setConfirm(c.id)}>
+                      Déconnecter
+                    </Button>
+                  </div>
                 )}
               </li>
             ))}
@@ -125,6 +149,8 @@ export function ChannelsView({
           ))}
         </div>
       </section>
+
+      {managing && <ManageChannelDialog channel={managing} onClose={() => setManaging(null)} />}
 
       {connecting &&
         (connecting.oauth ? (

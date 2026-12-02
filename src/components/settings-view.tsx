@@ -11,7 +11,7 @@ import { Button, ChannelAvatar, cn } from "./ui";
 const INPUT =
   "h-10 rounded-full border border-line bg-bg px-4 text-sm outline-none transition placeholder:text-faint focus:border-faint";
 
-export function SettingsView() {
+export function SettingsView({ children }: { children?: React.ReactNode }) {
   const { channels, signatures, sets, tags, report } = useApp();
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -277,6 +277,8 @@ export function SettingsView() {
           </form>
         )}
       </section>
+
+      {children}
     </div>
   );
 }

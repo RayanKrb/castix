@@ -7,6 +7,7 @@ import {
   ExternalLink,
   ImagePlus,
   Images,
+  Link2,
   ListPlus,
   Repeat,
   LoaderCircle,
@@ -22,7 +23,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { createTag, deletePost, fetchMedia, retryPost, savePost } from "@/lib/actions";
+import { createTag, deletePost, fetchMedia, retryPost, savePost, sharePost } from "@/lib/actions";
 import { countChars, providerMeta } from "@/lib/providers/meta";
 import { type ChannelDTO, type MediaDTO, type PostSettings, REPEAT_OPTIONS, type Visibility } from "@/lib/types";
 import type { ComposerInit } from "./app-context";
@@ -51,7 +52,7 @@ function nextHour() {
 }
 
 export function Composer({ init, onClose }: { init: ComposerInit; onClose: () => void }) {
-  const { channels, signatures, sets, tags, report, toast, openComposer } = useApp();
+  const { channels, signatures, sets, tags, customers, report, toast, openComposer } = useApp();
   const router = useRouter();
   const post = init.post;
   const locked = !!post && ["PUBLISHED", "PARTIAL", "PUBLISHING"].includes(post.status);
@@ -240,6 +241,16 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
     if (report(result)) done();
   }
 
+  /** Copie le lien de la page publique du post, à envoyer pour validation. */
+  async function share() {
+    if (!post) return;
+    const result = await sharePost(post.id);
+    if (!result.ok) return toast(result.error, true);
+    await navigator.clipboard.writeText(`${window.location.origin}/p/${result.value}`).catch(() => null);
+    toast("Lien d'aperçu copié. Envoie-le pour recueillir des retours.");
+    startTransition(() => router.refresh());
+  }
+
   const working = busy !== null || uploading > 0;
 
   return (
@@ -269,11 +280,22 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
               <div className="flex flex-wrap items-center gap-2 pb-2">
                 <p className="mr-auto text-xs font-medium text-sub">Publier sur</p>
                 {!locked &&
+                  customers.map((cu) => (
+                    <button
+                      key={cu.id}
+                      type="button"
+                      onClick={() => setSelected(channels.filter((c) => c.customerId === cu.id && !c.disabled).map((c) => c.id))}
+                      className="h-6 rounded-full border border-line px-2.5 text-xs font-medium text-sub transition hover:text-fg"
+                    >
+                      {cu.name}
+                    </button>
+                  ))}
+                {!locked &&
                   sets.map((s) => (
                     <button
                       key={s.id}
                       type="button"
-                      onClick={() => setSelected(s.channelIds.filter((id) => channels.some((c) => c.id === id)))}
+                      onClick={() => setSelected(s.channelIds.filter((id) => channels.some((c) => c.id === id && !c.disabled)))}
                       className="h-6 rounded-full bg-muted px-2.5 text-xs font-medium text-sub transition hover:bg-line hover:text-fg"
                     >
                       {s.name}
@@ -281,7 +303,9 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
                   ))}
               </div>
               <div className="flex flex-wrap gap-2">
-                {channels.map((c) => {
+                {channels
+                  .filter((c) => !c.disabled || selected.includes(c.id))
+                  .map((c) => {
                   const on = selected.includes(c.id);
                   return (
                     <button
@@ -669,6 +693,18 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
             </ul>
           )}
 
+          {post && post.comments.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs font-medium text-sub">Retours reçus sur le lien d'aperçu</p>
+              {post.comments.map((c) => (
+                <div key={c.id} className="rounded-2xl bg-muted/60 px-3 py-2 text-sm">
+                  <span className="font-medium">{c.author}</span>
+                  <p className="whitespace-pre-wrap break-words text-sub">{c.content}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
           {error && (
             <p role="alert" className="flex items-center gap-2 rounded-2xl bg-bad-soft px-4 py-2.5 text-sm font-medium text-bad">
               <TriangleAlert className="size-4 shrink-0" />
@@ -751,6 +787,13 @@ export function Composer({ init, onClose }: { init: ComposerInit; onClose: () =>
             onClick={() => run("delete", () => deletePost(post.id))}
           >
             {busy === "delete" ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+          </Button>
+        )}
+
+        {post && (
+          <Button variant="ghost" size="sm" disabled={working} onClick={share}>
+            <Link2 className="size-4" />
+            Lien d'aperçu
           </Button>
         )}
 

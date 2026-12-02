@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { saveClient } from "./apps";
 import { upsertChannel } from "./channels";
 import { db } from "./db";
+import { randomBytes } from "node:crypto";
 import { unlink } from "node:fs/promises";
+import { API_KEY_SETTING, hashKey } from "./api-auth";
 import { MAX_MEDIA, isSafeMediaId, isVideo, mediaPath } from "./media";
 import { listMedia } from "./queries";
 import { getProvider } from "./providers";
@@ -14,7 +16,9 @@ import { publishPost } from "./publish";
 import { spawnNext } from "./repeat";
 import { type MediaDTO, type PostSettings, REPEAT_OPTIONS, parseSettings } from "./types";
 
-export type Result = { ok: true; notice?: string; warn?: boolean; id?: string } | { ok: false; error: string };
+export type Result =
+  | { ok: true; notice?: string; warn?: boolean; id?: string; value?: string }
+  | { ok: false; error: string };
 
 const fail = (error: string): Result => ({ ok: false, error });
 const refresh = () => revalidatePath("/", "layout");
@@ -100,7 +104,7 @@ export async function savePost(input: SavePostInput): Promise<Result> {
   const hasVideo = media.some(isVideo);
   if (hasVideo && media.length > 1) return fail("Une vidéo ne peut pas être accompagnée d'autres médias.");
   const channelIds = [...new Set(input.channelIds ?? [])];
-  const channels = await db.channel.findMany({ where: { id: { in: channelIds } } });
+  const channels = await db.channel.findMany({ where: { id: { in: channelIds }, disabled: false } });
   // Texte réellement publié sur un canal : sa version propre si elle existe et diffère du global.
   const override = (id: string) => {
     const text = input.overrides?.[id]?.trim();
@@ -161,11 +165,13 @@ export async function savePost(input: SavePostInput): Promise<Result> {
 
   let result: Result = {
     ok: true,
+    id,
     notice: input.mode === "draft" ? "Brouillon enregistré." : "Post programmé.",
   };
   if (input.mode === "now") {
     await spawnNext(id);
     result = summarize(await publishPost(id));
+    if (result.ok) result.id = id;
   }
   refresh();
   return result;
@@ -279,4 +285,82 @@ export async function deleteTag(id: string): Promise<Result> {
   await db.tag.deleteMany({ where: { id } });
   refresh();
   return { ok: true, notice: "Tag supprimé." };
+}
+
+// ───────── Réglages d'un canal : désactivation, créneaux, client ─────────
+
+export async function updateChannel(
+  id: string,
+  input: { disabled: boolean; slots: string[]; customer: string },
+): Promise<Result> {
+  const slots = [...new Set((input.slots ?? []).filter((s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s)))].sort().slice(0, 24);
+  const name = (input.customer ?? "").trim().slice(0, 40);
+  const customer = name
+    ? await db.customer.upsert({ where: { name }, create: { name }, update: {} })
+    : null;
+  const updated = await db.channel.updateMany({
+    where: { id },
+    data: { disabled: !!input.disabled, slots: JSON.stringify(slots), customerId: customer?.id ?? null },
+  });
+  if (updated.count === 0) return fail("Canal introuvable.");
+  // Un client sans canal n'a plus de raison d'exister.
+  await db.customer.deleteMany({ where: { channels: { none: {} } } });
+  refresh();
+  return { ok: true, notice: "Canal mis à jour." };
+}
+
+// ───────── Aperçu public et validation ─────────
+
+/** Crée (ou retrouve) le jeton du lien d'aperçu public d'un post. */
+export async function sharePost(id: string): Promise<Result> {
+  const post = await db.post.findUnique({ where: { id }, select: { previewToken: true } });
+  if (!post) return fail("Post introuvable.");
+  const token = post.previewToken ?? randomBytes(18).toString("base64url");
+  if (!post.previewToken) await db.post.update({ where: { id }, data: { previewToken: token } });
+  refresh();
+  return { ok: true, value: token };
+}
+
+/** Appelé depuis la page publique : n'importe qui possédant le lien peut commenter. */
+export async function addPreviewComment(token: string, rawAuthor: string, rawContent: string): Promise<Result> {
+  const author = (rawAuthor ?? "").trim().slice(0, 60);
+  const content = (rawContent ?? "").trim().slice(0, 2000);
+  if (!author || !content) return fail("Indique ton nom et ton commentaire.");
+  const post = await db.post.findUnique({ where: { previewToken: token || "-" }, select: { id: true } });
+  if (!post) return fail("Ce lien d'aperçu n'est plus valable.");
+  if ((await db.postComment.count({ where: { postId: post.id } })) >= 200) return fail("Trop de commentaires sur ce post.");
+  await db.postComment.create({ data: { postId: post.id, author, content } });
+  refresh();
+  return { ok: true, notice: "Commentaire envoyé." };
+}
+
+// ───────── API publique et webhooks ─────────
+
+/** Génère une nouvelle clé d'API (l'ancienne cesse de fonctionner). Elle n'est montrée qu'une fois. */
+export async function generateApiKey(): Promise<Result> {
+  const key = `cx_${randomBytes(30).toString("base64url")}`;
+  const value = hashKey(key);
+  await db.setting.upsert({ where: { key: API_KEY_SETTING }, create: { key: API_KEY_SETTING, value }, update: { value } });
+  refresh();
+  return { ok: true, value: key };
+}
+
+export async function addWebhook(rawUrl: string): Promise<Result> {
+  let url: URL;
+  try {
+    url = new URL((rawUrl ?? "").trim());
+  } catch {
+    return fail("Adresse invalide.");
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return fail("L'adresse doit commencer par https://.");
+  if ((await db.webhook.count()) >= 10) return fail("10 webhooks maximum.");
+  await db.webhook.create({ data: { url: url.toString() } });
+  refresh();
+  return { ok: true, notice: "Webhook ajouté." };
+}
+
+export async function deleteWebhook(id: string): Promise<Result> {
+  await db.webhook.deleteMany({ where: { id } });
+  refresh();
+  return { ok: true, notice: "Webhook supprimé." };
 }

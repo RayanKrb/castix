@@ -7,9 +7,10 @@ import { useMemo, useState, useTransition } from "react";
 import { reschedulePost } from "@/lib/actions";
 import type { PostDTO } from "@/lib/types";
 import { useApp } from "./app-context";
+import { DayView } from "./day-view";
 import { Button, ChannelAvatar, MediaThumb, STATUS, cn, fmtTime, useMounted } from "./ui";
 
-type View = "week" | "month";
+type View = "day" | "week" | "month";
 const DND = "application/x-castix-post";
 const MOVABLE = ["DRAFT", "SCHEDULED"];
 
@@ -22,23 +23,32 @@ const WEEKDAY = new Intl.DateTimeFormat("fr-FR", { weekday: "short" });
 const MONTH = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" });
 const DAY_MONTH = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
 const DAY_MONTH_YEAR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+const FULL_DAY = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 const postDate = (p: PostDTO) => (p.scheduledAt ?? p.publishedAt ? new Date((p.scheduledAt ?? p.publishedAt)!) : null);
 
 export function Calendar({ posts }: { posts: PostDTO[] }) {
   const mounted = useMounted();
-  const { channels, openComposer, report } = useApp();
+  const { channels, customers, openComposer, report } = useApp();
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [view, setView] = useState<View>("week");
   const [anchor, setAnchor] = useState(() => new Date());
   const [over, setOver] = useState<string | null>(null);
+  const [customerId, setCustomerId] = useState("");
+  // Canaux visibles : ceux du client choisi, ou tous.
+  const scoped = useMemo(
+    () => channels.filter((c) => !customerId || c.customerId === customerId),
+    [channels, customerId],
+  );
+  const scopedIds = useMemo(() => new Set(scoped.map((c) => c.id)), [scoped]);
   // Position appliquée tout de suite pendant que le serveur enregistre le déplacement.
   const [moved, setMoved] = useState<Record<string, string>>({});
 
   const byDay = useMemo(() => {
     const map = new Map<string, { post: PostDTO; at: Date }[]>();
     for (const post of posts) {
+      if (customerId && !post.targets.some((t) => scopedIds.has(t.channelId))) continue;
       const at = moved[post.id] ? new Date(moved[post.id]) : postDate(post);
       if (!at) continue;
       const k = dayKey(at);
@@ -46,7 +56,7 @@ export function Calendar({ posts }: { posts: PostDTO[] }) {
     }
     for (const list of map.values()) list.sort((a, b) => a.at.getTime() - b.at.getTime());
     return map;
-  }, [posts, moved]);
+  }, [posts, moved, customerId, scopedIds]);
 
   const today = startOfDay(new Date());
   const days =
@@ -57,10 +67,14 @@ export function Calendar({ posts }: { posts: PostDTO[] }) {
   const title =
     view === "month"
       ? MONTH.format(anchor)
-      : `${DAY_MONTH.format(days[0])} – ${DAY_MONTH_YEAR.format(days[6])}`;
+      : view === "day"
+        ? FULL_DAY.format(anchor)
+        : `${DAY_MONTH.format(days[0])} – ${DAY_MONTH_YEAR.format(days[6])}`;
 
   const shift = (dir: number) =>
-    setAnchor((a) => (view === "week" ? addDays(a, 7 * dir) : new Date(a.getFullYear(), a.getMonth() + dir, 1)));
+    setAnchor((a) =>
+      view === "day" ? addDays(a, dir) : view === "week" ? addDays(a, 7 * dir) : new Date(a.getFullYear(), a.getMonth() + dir, 1),
+    );
 
   function createOn(day: Date) {
     const date = new Date(day);
@@ -108,8 +122,23 @@ export function Calendar({ posts }: { posts: PostDTO[] }) {
           <h1 className="text-2xl font-semibold tracking-tight">Calendrier</h1>
           <p className="text-sm capitalize text-sub">{mounted ? title : " "}</p>
         </div>
+        {customers.length > 0 && (
+          <select
+            value={customerId}
+            onChange={(e) => setCustomerId(e.target.value)}
+            aria-label="Filtrer par client"
+            className="h-10 rounded-full border border-line bg-surface px-3.5 text-sm font-medium outline-none"
+          >
+            <option value="">Tous les clients</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        )}
         <div className="flex h-10 items-center rounded-full bg-muted p-1 text-sm font-medium">
-          {(["week", "month"] as const).map((v) => (
+          {(["day", "week", "month"] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -117,7 +146,7 @@ export function Calendar({ posts }: { posts: PostDTO[] }) {
               aria-pressed={view === v}
               className={cn("h-8 rounded-full px-3.5 transition", view === v ? "bg-surface shadow-sm" : "text-sub hover:text-fg")}
             >
-              {v === "week" ? "Semaine" : "Mois"}
+              {v === "day" ? "Jour" : v === "week" ? "Semaine" : "Mois"}
             </button>
           ))}
         </div>
@@ -151,6 +180,14 @@ export function Calendar({ posts }: { posts: PostDTO[] }) {
 
       {!mounted ? (
         <div className="h-[60vh] animate-pulse rounded-3xl bg-muted/60" />
+      ) : view === "day" ? (
+        <DayView
+          day={startOfDay(anchor)}
+          items={byDay.get(dayKey(anchor)) ?? []}
+          channels={scoped.filter((c) => !c.disabled)}
+          onCreate={(date) => openComposer({ date })}
+          renderPost={(post, at) => <PostChip post={post} at={at} />}
+        />
       ) : view === "week" ? (
         <div className="overflow-x-auto pb-2">
           <div className="grid min-w-[980px] grid-cols-7 gap-2">

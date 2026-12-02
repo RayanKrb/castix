@@ -21,7 +21,10 @@ npm run dev               # http://localhost:4100
 - **Tags et posts récurrents** : étiquettes de couleur, et répétition automatique d'un post.
 - **Médiathèque** : tes images et vidéos réutilisables, accessibles depuis l'éditeur.
 - **Signatures et sets** : blocs de fin de post et sélections de canaux enregistrées (Réglages).
-- **Calendrier** : vues semaine et mois, glisser-déposer pour déplacer un post.
+- **Calendrier** : vues jour, semaine et mois, glisser-déposer, filtre par client.
+- **Canaux** : créneaux horaires, regroupement par client, désactivation.
+- **Validation** : lien d'aperçu public d'un post, avec commentaires, sans compte.
+- **API publique et webhooks** : clé d'API et adresses à prévenir, dans Réglages.
 - **Publication** : brouillon, programmation, envoi immédiat, reprise des échecs canal par canal.
 - Identifiants et clés chiffrés en AES-256-GCM.
 

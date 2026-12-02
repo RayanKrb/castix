@@ -6,7 +6,18 @@ export type ChannelDTO = {
   name: string;
   handle: string;
   avatar: string | null;
+  /** Conservé mais plus proposé pour publier. */
+  disabled: boolean;
+  /** Créneaux habituels au format HH:MM. */
+  slots: string[];
+  customerId: string | null;
 };
+
+export type CustomerDTO = { id: string; name: string };
+
+export type CommentDTO = { id: string; author: string; content: string; createdAt: string };
+
+export type WebhookDTO = { id: string; url: string };
 
 export type TargetDTO = {
   id: string;
@@ -43,6 +54,9 @@ export type PostDTO = {
   tags: string[];
   /** Post récurrent : intervalle en jours, sinon null. */
   repeatDays: number | null;
+  previewToken: string | null;
+  /** Retours laissés sur la page d'aperçu public. */
+  comments: CommentDTO[];
   targets: TargetDTO[];
 };
 

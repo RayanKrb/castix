@@ -2,6 +2,8 @@ import { db } from "./db";
 import { parseMedia } from "./media";
 import {
   type ChannelDTO,
+  type CustomerDTO,
+  type WebhookDTO,
   type MediaDTO,
   type PostDTO,
   type PostStatus,
@@ -15,12 +17,21 @@ import {
 
 export async function listChannels(): Promise<ChannelDTO[]> {
   const rows = await db.channel.findMany({ orderBy: { createdAt: "asc" } });
-  return rows.map(({ id, provider, name, handle, avatar }) => ({ id, provider, name, handle, avatar }));
+  return rows.map((c) => ({
+    id: c.id,
+    provider: c.provider,
+    name: c.name,
+    handle: c.handle,
+    avatar: c.avatar,
+    disabled: c.disabled,
+    slots: parseList(c.slots),
+    customerId: c.customerId,
+  }));
 }
 
 export async function listPosts(): Promise<PostDTO[]> {
   const rows = await db.post.findMany({
-    include: { targets: true },
+    include: { targets: true, comments: { orderBy: { createdAt: "asc" } } },
     orderBy: [{ scheduledAt: "desc" }, { createdAt: "desc" }],
     take: 1000,
   });
@@ -35,6 +46,13 @@ export async function listPosts(): Promise<PostDTO[]> {
     thread: parseList(p.thread),
     tags: parseList(p.tags),
     repeatDays: p.repeatDays,
+    previewToken: p.previewToken,
+    comments: p.comments.map((c) => ({
+      id: c.id,
+      author: c.author,
+      content: c.content,
+      createdAt: c.createdAt.toISOString(),
+    })),
     targets: p.targets.map((t) => ({
       id: t.id,
       channelId: t.channelId,
@@ -71,4 +89,18 @@ export async function listSets(): Promise<SetDTO[]> {
 export async function listTags(): Promise<TagDTO[]> {
   const rows = await db.tag.findMany({ orderBy: { createdAt: "asc" } });
   return rows.map(({ id, name, color }) => ({ id, name, color }));
+}
+
+export async function listCustomers(): Promise<CustomerDTO[]> {
+  const rows = await db.customer.findMany({ orderBy: { name: "asc" } });
+  return rows.map(({ id, name }) => ({ id, name }));
+}
+
+export async function listWebhooks(): Promise<WebhookDTO[]> {
+  const rows = await db.webhook.findMany({ orderBy: { createdAt: "asc" } });
+  return rows.map(({ id, url }) => ({ id, url }));
+}
+
+export async function hasApiKey(): Promise<boolean> {
+  return (await db.setting.count({ where: { key: "apiKeyHash" } })) > 0;
 }
