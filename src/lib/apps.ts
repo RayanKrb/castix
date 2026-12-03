@@ -38,3 +38,12 @@ export function publicOrigin(): string | null {
   if (!url || !url.startsWith("https://")) return null;
   return /\/\/(localhost|127\.|\[::1\])/.test(url) ? null : url;
 }
+
+/**
+ * Adresse de retour OAuth d'un réseau. Par défaut /api/oauth/<réseau>/callback ; OAUTH_CALLBACK_PATH permet
+ * de reprendre un chemin déjà déclaré chez les réseaux (ex. « /integrations/social/{provider} »).
+ */
+export function callbackUrl(origin: string, provider: string) {
+  const path = process.env.OAUTH_CALLBACK_PATH || "/api/oauth/{provider}/callback";
+  return origin + path.replace("{provider}", provider);
+}

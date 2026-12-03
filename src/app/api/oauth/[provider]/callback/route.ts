@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { appOrigin, getClient } from "@/lib/apps";
+import { appOrigin, callbackUrl, getClient } from "@/lib/apps";
 import { deny } from "@/lib/auth";
 import { upsertChannel } from "@/lib/channels";
 import { getProvider } from "@/lib/providers";
@@ -24,7 +24,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ provider: strin
 
   const done = (query: string) => {
     const res = NextResponse.redirect(`${origin}/channels?${query}`);
-    res.cookies.set(COOKIE, "", { path: "/api/oauth", maxAge: 0 });
+    res.cookies.set(COOKIE, "", { path: "/", maxAge: 0 });
     return res;
   };
   const fail = (message: string) => done(`error=${encodeURIComponent(message)}`);
@@ -50,7 +50,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ provider: strin
     if (!oauth || !client) return fail("Les clés de l'application sont introuvables.");
     const accounts = await oauth.exchange({
       code,
-      redirectUri: `${origin}/api/oauth/${id}/callback`,
+      redirectUri: callbackUrl(origin, id),
       verifier: saved.verifier,
       client,
     });

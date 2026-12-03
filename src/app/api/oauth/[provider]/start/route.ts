@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { appOrigin, getClient } from "@/lib/apps";
+import { appOrigin, callbackUrl, getClient } from "@/lib/apps";
 import { deny } from "@/lib/auth";
 import { getProvider } from "@/lib/providers";
 
@@ -28,13 +28,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ provider: strin
   const challenge = createHash("sha256").update(verifier).digest("base64url");
 
   const res = NextResponse.redirect(
-    oauth.authUrl({ clientId: client.clientId, redirectUri: `${origin}/api/oauth/${id}/callback`, state, challenge }),
+    oauth.authUrl({ clientId: client.clientId, redirectUri: callbackUrl(origin, id), state, challenge }),
   );
   res.cookies.set(OAUTH_COOKIE, JSON.stringify({ provider: id, state, verifier }), {
     httpOnly: true,
     sameSite: "lax",
     secure: origin.startsWith("https://"),
-    path: "/api/oauth",
+    path: "/",
     maxAge: 600,
   });
   return res;
